@@ -11,7 +11,8 @@
 #define G_BAND_H 124u
 #define G_FLOOR 206
 #define G_HP 100
-enum { K_LEFT = 0, K_RIGHT = 2, K_BLOCK = 4, K_JUMP = 1, K_ATTACK = 26 };   /* note keys: F3, G3, A3, F#3, G5 */
+enum { K_LEFT = 0, K_RIGHT = 2, K_BLOCK = 4, K_JUMP = 1, K_SPECIAL = 25, K_ATTACK = 26 };
+/* note keys: F3, G3, A3, F#3, F#5, G5 */
 
 typedef struct {
     int32_t x;                               /* the anchor (between the feet), screen pixels */
@@ -21,7 +22,10 @@ typedef struct {
     uint32_t t0;                             /* the anim's start (ms) */
     uint32_t flash;                          /* a blocked hit's spark, until (ms) */
     int32_t y, vy;                           /* height above the floor (a jump), its speed (px / frame) */
+    int16_t meter;                           /* the special: 0 .. 100, full = ready */
+    int16_t trail[3];                        /* the flash step's afterimages (x), newest first */
 } gfighter_t;
+#define G_SPECIAL_COST 100
 
 static gfighter_t gf[2];
 static uint32_t g_rng = 0x2545F491u;
@@ -124,19 +128,21 @@ static void g_dojo(uint32_t y0, uint32_t h)
 /* v pixels at the scale k4 (quarters), rounded down (also for negative v) */
 static int32_t g_sc(int32_t v, int32_t k4) { return v >= 0 ? v * k4 / 4 : -((-v * k4 + 3) / 4); }
 
-/* a sprite frame into the band, k4 / 4 times as big (nearest pixel), mirrored when facing left; white when flash */
-static void g_sprite(const gfighter_t *f, uint32_t frame, int white)
+/* a sprite frame into the band, k4 / 4 times as big (nearest pixel), mirrored when facing left; tint 1: white (hit),
+ * 2: a dim blue afterimage; at x (not the fighter's own x, for the afterimages) */
+static void g_sprite_at(const gfighter_t *f, int32_t fx, uint32_t frame, int white)
 {
     const gchar_t *c = &GCHAR[f->ch];
     const gfrm_t *fr = &GFRM[frame];
     const uint8_t *r = GDATA + fr->off;
     int32_t k4 = c->k4, w = fr->w, ws = g_sc(w, k4), pos = 0, i, x0, y0;
     y0 = G_FLOOR - f->y + g_sc(fr->oy, k4) - (int32_t)G_BAND_Y;
-    x0 = f->dir > 0 ? f->x + g_sc(fr->ox, k4) : f->x - g_sc(fr->ox, k4) - ws;
+    x0 = f->dir > 0 ? fx + g_sc(fr->ox, k4) : fx - g_sc(fr->ox, k4) - ws;
     for (i = 0; i < fr->len; i++) {
         int32_t run = (r[i] >> 4) + 1, col = r[i] & 15, p;
         if (col) {
-            uint16_t v = swap16(white ? 0xFFFFu : c->pal[col]);
+            uint16_t v = swap16(white == 1 ? 0xFFFFu : white == 2 ? (uint16_t)(((c->pal[col] >> 1) & 0x7BEFu) | 0x0010u)
+                                                                    : c->pal[col]);
             for (p = pos; p < pos + run; p++) {
                 int32_t sx = p % w, sy = p / w, xx, yy;
                 int32_t a0 = sx * k4 / 4, a1 = (sx + 1) * k4 / 4, b0 = y0 + sy * k4 / 4, b1 = y0 + (sy + 1) * k4 / 4;
@@ -154,6 +160,8 @@ static void g_sprite(const gfighter_t *f, uint32_t frame, int white)
         pos += run;
     }
 }
+
+static void g_sprite(const gfighter_t *f, uint32_t frame, int white) { g_sprite_at(f, f->x, frame, white); }
 
 static uint32_t g_frame(const gfighter_t *f, uint32_t now)
 {
@@ -175,11 +183,17 @@ static void g_band(uint32_t now, int ko_blink)
         for (x = 0; x < 240u; x++)
             cv_px[y * 240u + x] = swap16(stage_px(x, G_BAND_Y + y));
     for (i = 0; i < 2u; i++) {
-        const gfighter_t *f = &gf[i];
+        const gfighter_t *f = &gf[gf[1].anim == GA_SPECIAL ? 1u - i : i];   /* (a special on top) */
         uint32_t fr = g_frame(f, now);
         int white = f->anim == GA_HIT && now - f->t0 < 60u;
         if (f->anim == GA_KO && GCHAR[f->ch].anim[GA_KO].n == 1u && ko_blink && ((now - f->t0) / 120u) & 1u)
             continue;                                        /* (a KO without a fall: it blinks) */
+        if (f->anim == GA_SPECIAL && f->ch == 1u) {          /* the flash step leaves afterimages */
+            uint32_t g;
+            for (g = 3; g-- > 0;)
+                if (f->trail[g] != f->x)
+                    g_sprite_at(f, f->trail[g], fr, 2);
+        }
         g_sprite(f, fr, white);
         if (now < f->flash) {                                /* spark in front of the guard */
             int32_t sx = f->x + f->dir * 16, sy = G_FLOOR - f->y - 38 - (int32_t)G_BAND_Y, d;

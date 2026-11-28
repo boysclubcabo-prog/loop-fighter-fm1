@@ -9,6 +9,8 @@ fighting game. Everything else is SLOOP as released.
 
 ![Stages: dojo, sunset beach, night rooftop](docs/fighter/stages.png)
 
+![Specials: crescent, flash step](docs/fighter/specials.png)
+
 ## Install
 
 1. **Back up** your projects, presets and samples.
@@ -28,11 +30,27 @@ Rescue: hold **OCT−** while switching on. Back to stock: M-VAVE's **M-UPGRADE*
 | A3 (hold) | block (blocked hits do a little damage) |
 | F#3 (the lowest black key) | jump (move and attack in the air; jump over the other fighter) |
 | G5 (the highest key, or PLAY) | sword attack |
+| F#5 (the highest black key) | special move, when the blue meter is full |
 | HOME | quit back to SLOOP |
 
 Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3, then G5), then a stage — **DOJO**, **SUNSET BEACH** or
 **NIGHT ROOFTOP** (F3 / G3, then G5). The CPU plays the other fighter. Empty its health bar to win; a rematch keeps
 the stage.
+
+### Special moves
+
+The blue meter under each health bar fills as you land hits (and a little when you take them). Full (white): press
+**F#5**.
+
+- **MARTIAL HERO: CRESCENT** — a huge crescent slash with long reach. Slow to start, heavy damage.
+- **SAMURAI: FLASH STEP** — a dash straight through the other fighter, leaving afterimages, cutting on the way.
+
+Blocking a special still costs some health. The CPU uses its special too.
+
+## Memory
+
+To make room, SLOOP's built-in **STRGS** (strings) sample set was taken out (20 KB). Its slot stays, named
+**EMPTY**, so the other sets (FLUTE, SCRCH, PERC, your user sets) keep their numbers and projects open as before.
 
 ## How it is built
 

@@ -38,6 +38,7 @@ FIGHTERS = [
         ("hero_death", [2], 220),
         ("hero_death", [3, 6, 10], 180),
         ("hero_run", [2], 100),
+        ("hero_special", [0, 1, 2, 3, 4, 5, 6], 75),
     ]),
     ("SAMURAI", 7, 96, 4, [
         ("samurai_idle", [0, 3, 6], 160),
@@ -47,9 +48,10 @@ FIGHTERS = [
         ("samurai_hit", [0, 1, 3], 100),
         ("samurai_hit", [3], 120),
         ("samurai_run", [4], 100),
+        ("samurai_attack", [0, 1, 2, 3, 4, 5, 6], 50),
     ]),
 ]
-ANIMS = ["IDLE", "WALK", "ATTACK", "BLOCK", "HIT", "KO", "JUMP"]
+ANIMS = ["IDLE", "WALK", "ATTACK", "BLOCK", "HIT", "KO", "JUMP", "SPECIAL"]
 
 
 def rgb565(c):
@@ -94,8 +96,9 @@ def main(out):
         ax = int(round((foot.min() + foot.max()) / 2))      # between the feet
         ranims, seen = [], {}
         for sheet, keep, ms in anims:
-            if len(keep) == 1 and (sheet, keep[0]) in seen:     # (a pose already stored: no copy)
-                ranims.append((seen[(sheet, keep[0])], 1, ms))
+            if all((sheet, i) in seen for i in keep) and \
+                    [seen[(sheet, i)] for i in keep] == list(range(seen[(sheet, keep[0])], seen[(sheet, keep[0])] + len(keep))):
+                ranims.append((seen[(sheet, keep[0])], len(keep), ms))   # (frames already stored: no copy)
                 continue
             ranims.append((len(frames), len(keep), ms))
             for i in keep:
@@ -112,16 +115,18 @@ def main(out):
                 data += r
         hit = frames[ranims[2][0] + hitf]
         reach = (hit[2] + hit[4]) * k // 4 - 4               # the blade's tip on the hit frame, a little in
-        chars.append((name, k, hitf, reach, pal, ranims))
+        sp = ranims[7]
+        sreach = max((frames[sp[0] + j][2] + frames[sp[0] + j][4]) * k // 4 for j in range(sp[1])) - 4
+        chars.append((name, k, hitf, (reach, sreach), pal, ranims))
     L.append("static const gfrm_t GFRM[] = {")
     L += [f"    {{{o}, {n}, {w}, {h}, {ox}, {oy}}}," for o, n, w, h, ox, oy in frames]
     L.append("};")
     for ci, (name, k, hitf, reach, pal, ranims) in enumerate(chars):
         L.append(f"static const uint16_t GPAL{ci}[16] = {{0, " + ", ".join(f"0x{rgb565(c):04X}" for c in pal) + "};")
         L.append(f"static const ganim_t GANIM{ci}[GA_COUNT] = {{" + ", ".join(f"{{{a}, {b}, {c}}}" for a, b, c in ranims) + "};")
-    L.append("typedef struct { const char *name; const uint16_t *pal; const ganim_t *anim; uint8_t k4, hitf, reach; } gchar_t;  /* k4: the scale in quarters */")
+    L.append("typedef struct { const char *name; const uint16_t *pal; const ganim_t *anim; uint8_t k4, hitf, reach, sreach; } gchar_t;  /* k4: the scale in quarters; sreach: the special's */")
     L.append("static const gchar_t GCHAR[] = {")
-    L += [f'    {{"{n}", GPAL{i}, GANIM{i}, {k}, {h}, {r}}},' for i, (n, k, h, r, _, _) in enumerate(chars)]
+    L += [f'    {{"{n}", GPAL{i}, GANIM{i}, {k}, {h}, {r[0]}, {r[1]}}},' for i, (n, k, h, r, _, _) in enumerate(chars)]
     L.append("};")
     L.append(f"#define GCHARS {len(chars)}")
     L.append(f"static const uint8_t GDATA[{len(data)}] = {{")
