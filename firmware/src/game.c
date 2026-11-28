@@ -2,7 +2,7 @@
 /* The hidden fighting game: hold GLO + SAVE for 1 s. Pick MARTIAL HERO or SAMURAI, fight the other one (the CPU)
  * in a dojo, first to empty the other's health bar wins. HOME quits back to SLOOP. No sound effects.
  *
- * Keys (the lowest white keys and C5):  F3 left   G3 right   F#3 jump   A3 block   G5 attack.  OCT- / OCT+ also move.
+ * Keys (the lowest keys, and the highest):  F3 left   G3 right   F#3 jump   A3 block   G5 attack.  OCT- / OCT+ also move.
  *
  * Cheap on purpose: the dojo is drawn by code (no image), the sprites are RLE (fighters_data.h, ~12 KB), the screen
  * is redrawn only where the fighters are (one 240 x 124 band, 20 frames/s), the health bars only when they change.
