@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The hidden fighting game: hold GLO + SAVE for 1 s. Pick MARTIAL HERO or SAMURAI, fight the other one (the CPU)
- * in a dojo, first to empty the other's health bar wins. HOME quits back to SLOOP. No sound effects.
+ * on one of three stages (DOJO, SUNSET BEACH, NIGHT ROOFTOP), first to empty the other's health bar wins. HOME quits back to SLOOP. No sound effects.
  *
  * Keys (the lowest keys, and the highest):  F3 left   G3 right   F#3 jump   A3 block   G5 attack.  OCT- / OCT+ also move.
  *
@@ -179,6 +179,38 @@ static int g_select(void)
     }
 }
 
+/* the stage select: the whole stage shown, F3 / G3 (OCT- / OCT+) to change, G5 or PLAY to fight. -1 HOME */
+static int g_stage_select(void)
+{
+    uint32_t now, last = 0, prev_keys = fm1_in.notes, hb = 1u << panel.btn[B_HOME], shown = 0xFFu;
+    for (;;) {
+        uint32_t keys, edge, ob = fm1_input_edges(0);
+        fm1_wdt_feed();
+        usb_retry(fm1_ms);
+        now = fm1_ms;
+        keys = fm1_in.notes;
+        edge = keys & ~prev_keys;
+        prev_keys = keys;
+        if (ob & hb)
+            return -1;
+        if (edge & (1u << K_LEFT) || ob & (1u << panel.btn[B_OCTDN]))
+            g_stage = (uint8_t)((g_stage + G_STAGES - 1u) % G_STAGES);
+        if (edge & (1u << K_RIGHT) || ob & (1u << panel.btn[B_OCTUP]))
+            g_stage = (uint8_t)((g_stage + 1u) % G_STAGES);
+        if (edge & (1u << K_ATTACK) || ob & (1u << panel.btn[B_PLAY]))
+            return g_stage;
+        if (g_stage != shown) {                              /* a new stage: draw it whole */
+            shown = g_stage;
+            g_dojo(0, 240);
+            g_say(G_STAGE_NAME[g_stage], "F3 G3 STAGE   G5 FIGHT");
+        }
+        if (now - last >= G_FRAME_MS) {
+            last = now;
+            g_band(now, 0);
+        }
+    }
+}
+
 /* one fight, the player as fighter p. Returns 0 to fight again, -1 HOME */
 static int g_fight(uint32_t p)
 {
@@ -262,7 +294,7 @@ static void game_run(void)
     g_rng ^= fm1_ms * 2654435761u;
     fm1_input_edges(0);
     fm1_input_note_edges();
-    while ((p = g_select()) >= 0)
+    while ((p = g_select()) >= 0 && g_stage_select() >= 0)
         while (g_fight((uint32_t)p) == 0) {}
     game_on = 0;
     fm1_input_edges(0);

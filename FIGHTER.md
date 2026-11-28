@@ -7,6 +7,8 @@ fighting game. Everything else is SLOOP as released.
 
 ![Select, fight, jump, win](docs/fighter/screens.png)
 
+![Stages: dojo, sunset beach, night rooftop](docs/fighter/stages.png)
+
 ## Install
 
 1. **Back up** your projects, presets and samples.
@@ -28,12 +30,14 @@ Rescue: hold **OCT−** while switching on. Back to stock: M-VAVE's **M-UPGRADE*
 | G5 (the highest key, or PLAY) | sword attack |
 | HOME | quit back to SLOOP |
 
-Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3, then G5); the CPU plays the other one. Empty its health bar to win.
+Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3, then G5), then a stage — **DOJO**, **SUNSET BEACH** or
+**NIGHT ROOFTOP** (F3 / G3, then G5). The CPU plays the other fighter. Empty its health bar to win; a rematch keeps
+the stage.
 
 ## How it is built
 
 - `firmware/src/game.c` — the game: select screen, fight, CPU, health bars, K.O.
-- `firmware/src/game_gfx.c` — the dojo (drawn by code, no image) and the sprite drawing (also used by the splash).
+- `firmware/src/game_gfx.c` — the three stages (drawn by code, no images) and the sprite drawing (also used by the splash).
 - `firmware/src/fighters_data.h` — the sprites, converted by `tools/gen_fighters.py` from the packs' sheets
   (~9 KB: 34 frames, 16 colours per fighter, RLE; drawn at 1.5x and 1.75x so both stand ~60 px tall). The original sheets are **not** in this repository
   (`assets/fighters-src/` is git-ignored): put them there to regenerate.

@@ -55,15 +55,70 @@ static uint16_t dojo_px(uint32_t x, uint32_t y)
     return y < 120u ? RGB(196, 154, 96) : RGB(176, 134, 80); /* lantern-lit paper */
 }
 
-/* the static parts: the whole dojo once, then the bars and names */
+/* ---- sunset beach: a striped low sun, the sea with glints, a rock arch, sand */
+static uint16_t beach_px(uint32_t x, uint32_t y)
+{
+    int32_t dx = (int32_t)x - 168, dy = (int32_t)y - 112;
+    if (y >= 204u)                                           /* wet sand where they fight */
+        return y == 204u ? RGB(250, 214, 150) : ((x * 7u + y * 3u) % 23u == 0u) ? RGB(176, 128, 82) : RGB(212, 164, 110);
+    if (y >= 168u)                                           /* dry sand */
+        return ((x * 5u + y * 11u) % 19u == 0u) ? RGB(214, 176, 120) : RGB(236, 200, 140);
+    if (x >= 24u && x < 76u && y >= 92u && !(x >= 36u && x < 62u && y >= 120u)) {   /* the rock arch */
+        int32_t ax = (int32_t)x - 50, ay = (int32_t)y - 92;
+        if (ax * ax / 2 + ay * ay < 800 || y >= 104u)
+            return x < 34u || (x >= 62u && x < 66u) ? RGB(60, 34, 40) : RGB(98, 56, 58);
+    }
+    if (y >= 124u)                                           /* the sea, glints under the sun */
+        return ((y - 124u) % 6u == 0u && dx > -30 - (int32_t)(y - 124u) && dx < 30 + (int32_t)(y - 124u) &&
+                ((x + y) % 9u) < 5u) ? RGB(255, 214, 120) : y < 140u ? RGB(54, 70, 128) : RGB(34, 48, 96);
+    if (dx * dx + dy * dy < 30 * 30 && !(y > 104u && (y % 5u) < 2u))   /* the retro sun, striped */
+        return y < 100u ? RGB(255, 232, 110) : RGB(255, 170, 70);
+    return y < 50u ? RGB(70, 40, 110) : y < 80u ? RGB(150, 60, 120) : y < 104u ? RGB(236, 98, 90) : RGB(252, 150, 80);
+}
+
+/* ---- night rooftop: stars, a big moon, a skyline with lit windows, a concrete roof */
+static uint16_t roof_px(uint32_t x, uint32_t y)
+{
+    int32_t dx = (int32_t)x - 56, dy = (int32_t)y - 70;
+    uint32_t b = x / 20u, top = 104u + ((b * 37u + 11u) % 7u) * 9u;    /* each building's height */
+    if (y >= 204u)                                           /* the roof */
+        return y < 208u ? RGB(120, 120, 136) : ((x + y * 3u) % 17u == 0u) ? RGB(64, 64, 76) : RGB(84, 84, 98);
+    if (y >= 192u)                                           /* the ledge */
+        return y == 192u ? RGB(150, 150, 166) : RGB(58, 58, 70);
+    if (y >= top) {                                          /* the skyline */
+        uint32_t wx = x % 20u, wy = (y - top) % 10u;
+        if (wx >= 4u && wx < 16u && (wx % 4u) < 2u && wy >= 3u && wy < 7u)
+            return ((b * 13u + (y - top) / 10u * 7u + wx) % 5u) < 2u ? RGB(250, 210, 110) : RGB(40, 40, 66);
+        return x % 20u == 0u ? RGB(20, 20, 34) : RGB(30, 30, 50);
+    }
+    if (dx * dx + dy * dy < 22 * 22)                         /* the moon, a crater or two */
+        return ((dx - 6) * (dx - 6) + (dy + 4) * (dy + 4) < 25 || (dx + 7) * (dx + 7) + (dy - 6) * (dy - 6) < 16)
+                   ? RGB(206, 206, 196) : RGB(238, 236, 220);
+    if (((x * 73u + y * 151u) % 389u) == 0u)                 /* stars */
+        return RGB(230, 230, 255);
+    return y < 80u ? RGB(12, 14, 36) : RGB(24, 22, 56);
+}
+
+#define G_STAGES 3
+static const char *const G_STAGE_NAME[G_STAGES] = {"DOJO", "SUNSET BEACH", "NIGHT ROOFTOP"};
+static uint8_t g_stage;
+static uint16_t stage_px(uint32_t x, uint32_t y)
+{
+    return g_stage == 1u ? beach_px(x, y) : g_stage == 2u ? roof_px(x, y) : dojo_px(x, y);
+}
+
+/* the static parts: the stage once, then the bars and names */
 static void g_dojo(uint32_t y0, uint32_t h)
 {
-    uint32_t y, x;
-    cv_begin(240, h, 0);
-    for (y = 0; y < cv_h; y++)
-        for (x = 0; x < 240u; x++)
-            cv_px[y * 240u + x] = swap16(dojo_px(x, y0 + y));
-    cv_blit(0, y0);
+    uint32_t y, x, n;
+    for (; h; y0 += n, h -= n) {                             /* (the canvas holds 124 rows: in strips) */
+        n = h > 120u ? 120u : h;
+        cv_begin(240, n, 0);
+        for (y = 0; y < n; y++)
+            for (x = 0; x < 240u; x++)
+                cv_px[y * 240u + x] = swap16(stage_px(x, y0 + y));
+        cv_blit(0, y0);
+    }
 }
 
 /* v pixels at the scale k4 (quarters), rounded down (also for negative v) */
@@ -111,14 +166,14 @@ static uint32_t g_frame(const gfighter_t *f, uint32_t now)
     return a->first + i;
 }
 
-/* the arena band: the dojo behind, both fighters, a blocked hit's spark */
+/* the arena band: the stage behind, both fighters, a blocked hit's spark */
 static void g_band(uint32_t now, int ko_blink)
 {
     uint32_t y, x, i;
     cv_begin(240, G_BAND_H, 0);
     for (y = 0; y < G_BAND_H; y++)
         for (x = 0; x < 240u; x++)
-            cv_px[y * 240u + x] = swap16(dojo_px(x, G_BAND_Y + y));
+            cv_px[y * 240u + x] = swap16(stage_px(x, G_BAND_Y + y));
     for (i = 0; i < 2u; i++) {
         const gfighter_t *f = &gf[i];
         uint32_t fr = g_frame(f, now);
