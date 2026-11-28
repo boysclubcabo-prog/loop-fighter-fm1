@@ -56,7 +56,7 @@ jobs:
           ls -la "$AC79_SDK/cpu/wl82/tools/uboot.boot"
 
       - name: Build
-        run: ./build.sh
+        run: sh build.sh
 
       - name: Boot splash renders (host test)
         run: |
