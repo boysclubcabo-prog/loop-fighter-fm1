@@ -25,10 +25,10 @@ Rescue: hold **OCT−** while switching on. Back to stock: M-VAVE's **M-UPGRADE*
 | F3 / G3 (or OCT− / OCT+) | move left / right |
 | A3 (hold) | block (blocked hits do a little damage) |
 | F#3 (the lowest black key) | jump (move and attack in the air; jump over the other fighter) |
-| C5 (or PLAY) | sword attack |
+| G5 (the highest key, or PLAY) | sword attack |
 | HOME | quit back to SLOOP |
 
-Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3, then C5); the CPU plays the other one. Empty its health bar to win.
+Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3, then G5); the CPU plays the other one. Empty its health bar to win.
 
 ## How it is built
 
