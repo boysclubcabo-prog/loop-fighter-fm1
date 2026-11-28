@@ -30,20 +30,20 @@ OUT = ROOT / "firmware" / "src" / "fighters_data.h"
 # reach: how far in front of the anchor the blade gets on the hit frame, in screen pixels
 # animations: (sheet, frames to keep, ms per frame) in the order IDLE, WALK, ATTACK, BLOCK, HIT, KO
 FIGHTERS = [
-    ("MARTIAL HERO", 2, 126, 4, [
-        ("hero_idle", [0, 2, 4, 6, 8], 120),
+    ("MARTIAL HERO", 2, 126, 3, [
+        ("hero_idle", [0, 3, 6], 160),
         ("hero_run", [0, 2, 4, 6], 90),
-        ("hero_attack", [0, 2, 3, 4, 6, 8], 70),
+        ("hero_attack", [0, 2, 4, 6, 8], 80),
         ("hero_guard", [0], 100),
-        ("hero_death", [1, 2], 110),
-        ("hero_death", [3, 5, 8, 10], 150),
+        ("hero_death", [2], 220),
+        ("hero_death", [3, 6, 10], 180),
     ]),
     ("SAMURAI", 2, 96, 4, [
-        ("samurai_idle", [0, 2, 4, 6, 8], 120),
+        ("samurai_idle", [0, 3, 6], 160),
         ("samurai_run", [0, 4, 8, 12], 90),
         ("samurai_attack", [0, 1, 2, 3, 4, 5, 6], 65),
         ("samurai_idle", [0], 100),
-        ("samurai_hit", [0, 1, 2, 3], 80),
+        ("samurai_hit", [0, 1, 3], 100),
         ("samurai_hit", [3], 120),
     ]),
 ]
