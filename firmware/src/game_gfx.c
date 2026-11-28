@@ -27,6 +27,11 @@ typedef struct {
 } gfighter_t;
 #define G_SPECIAL_COST 100
 
+/* a clean hit's spark (a starburst) and the arena's shake */
+static struct { int32_t x, y; uint32_t t0, until; uint8_t big; } g_spark;
+static uint32_t g_shake_until;
+static uint8_t g_shake_amp;
+
 static gfighter_t gf[2];
 static uint32_t g_rng = 0x2545F491u;
 static uint32_t g_rand(void) { g_rng ^= g_rng << 13; g_rng ^= g_rng >> 17; g_rng ^= g_rng << 5; return g_rng; }
@@ -174,14 +179,17 @@ static uint32_t g_frame(const gfighter_t *f, uint32_t now)
     return a->first + i;
 }
 
-/* the arena band: the stage behind, both fighters, a blocked hit's spark */
+/* the arena band: the stage behind, both fighters, sparks; shaken left and right after a hit */
 static void g_band(uint32_t now, int ko_blink)
 {
     uint32_t y, x, i;
+    int32_t o = now < g_shake_until ? (((now / 30u) & 1u) ? g_shake_amp : -(int32_t)g_shake_amp) : 0;
     cv_begin(240, G_BAND_H, 0);
     for (y = 0; y < G_BAND_H; y++)
-        for (x = 0; x < 240u; x++)
-            cv_px[y * 240u + x] = swap16(stage_px(x, G_BAND_Y + y));
+        for (x = 0; x < 240u; x++) {
+            int32_t sx = (int32_t)x + o;
+            cv_px[y * 240u + x] = swap16(stage_px(sx < 0 ? 0u : sx > 239 ? 239u : (uint32_t)sx, G_BAND_Y + y));
+        }
     for (i = 0; i < 2u; i++) {
         const gfighter_t *f = &gf[gf[1].anim == GA_SPECIAL ? 1u - i : i];   /* (a special on top) */
         uint32_t fr = g_frame(f, now);
@@ -192,16 +200,27 @@ static void g_band(uint32_t now, int ko_blink)
             uint32_t g;
             for (g = 3; g-- > 0;)
                 if (f->trail[g] != f->x)
-                    g_sprite_at(f, f->trail[g], fr, 2);
+                    g_sprite_at(f, f->trail[g] - o, fr, 2);
         }
-        g_sprite(f, fr, white);
-        if (now < f->flash) {                                /* spark in front of the guard */
-            int32_t sx = f->x + f->dir * 16, sy = G_FLOOR - f->y - 38 - (int32_t)G_BAND_Y, d;
+        g_sprite_at(f, f->x - o, fr, white);
+        if (now < f->flash) {                                /* a blocked hit: a small cross in front of the guard */
+            int32_t sx = f->x - o + f->dir * 16, sy = G_FLOOR - f->y - 38 - (int32_t)G_BAND_Y, d;
             for (d = -6; d <= 6; d++) {
                 if (sx + d >= 0 && sx + d < 240 && sy >= 0 && sy < (int32_t)G_BAND_H) cv_px[sy * 240 + sx + d] = 0xFFFFu;
                 if (sy + d >= 0 && sy + d < (int32_t)G_BAND_H && sx >= 0 && sx < 240) cv_px[(sy + d) * 240 + sx] = 0xFFFFu;
             }
         }
+    }
+    if (now < g_spark.until) {                               /* a clean hit: an eight-point starburst that grows */
+        static const int8_t DX[8] = {1, 1, 0, -1, -1, -1, 0, 1}, DY[8] = {0, 1, 1, 1, 0, -1, -1, -1};
+        int32_t r = 4 + (int32_t)(now - g_spark.t0) / (g_spark.big ? 14 : 22), d, k;
+        int32_t cx = g_spark.x - o, cy = g_spark.y - (int32_t)G_BAND_Y;
+        for (k = 0; k < 8; k++)
+            for (d = r / 3; d <= r - (k & 1) * r / 3; d++) {
+                int32_t px = cx + DX[k] * d, py = cy + DY[k] * d;
+                if (px >= 0 && px < 240 && py >= 0 && py < (int32_t)G_BAND_H)
+                    cv_px[py * 240 + px] = swap16(d < r * 2 / 3 ? 0xFFFFu : RGB(255, 210, 60));
+            }
     }
     cv_blit(0, G_BAND_Y);
 }

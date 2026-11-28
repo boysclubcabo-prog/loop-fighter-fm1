@@ -33,9 +33,10 @@ Rescue: hold **OCT−** while switching on. Back to stock: M-VAVE's **M-UPGRADE*
 | F#5 (the highest black key) | special move, when the blue meter is full |
 | HOME | quit back to SLOOP |
 
-Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3, then G5), then a stage — **DOJO**, **SUNSET BEACH** or
-**NIGHT ROOFTOP** (F3 / G3, then G5). The CPU plays the other fighter. Empty its health bar to win; a rematch keeps
-the stage.
+Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3; **A3** sets the CPU: EASY, NORMAL, HARD; then G5), then a stage — **DOJO**, **SUNSET BEACH** or
+**NIGHT ROOFTOP** (F3 / G3, then G5). The CPU plays the other fighter. **Best of 3 rounds**: health resets each round,
+special meters carry over, the pips under VS count rounds won. G5 after a match plays again on the same stage.
+Clean hits throw a spark and shake the arena (more for specials).
 
 ### Special moves
 

@@ -4,6 +4,7 @@
  *
  * Keys (the lowest keys, and the highest):  F3 left   G3 right   F#3 jump   A3 block   G5 attack   F#5 special
  * (when its meter is full: hits landed and taken fill it).  OCT- / OCT+ also move.
+ * Best of 3 rounds; the CPU is EASY, NORMAL or HARD (A3 on the select screen). Clean hits spark and shake the arena.
  * Specials: MARTIAL HERO, CRESCENT CLEAVE (a long, slow, heavy crescent slash); SAMURAI, FLASH STEP (dashes through
  * the other fighter, leaving afterimages, and cuts on the way).
  *
@@ -27,7 +28,11 @@ static int g_busy(const gfighter_t *f, uint32_t now)
     return (f->anim == GA_ATTACK || f->anim == GA_HIT || f->anim == GA_SPECIAL) && now - f->t0 < (uint32_t)a->n * a->ms;
 }
 
-/* health bars: P1 left (drains to the left), CPU right */
+static uint8_t g_wins[2];                   /* rounds won in this match */
+static uint8_t g_diff = 1;                  /* the CPU: 0 EASY, 1 NORMAL, 2 HARD */
+static const char *const G_DIFF_NAME[3] = {"CPU EASY", "CPU NORMAL", "CPU HARD"};
+
+/* health bars: P1 left (drains to the left), CPU right; round wins as pips beside VS */
 static void g_bars(void)
 {
     uint32_t i, x, y;
@@ -55,6 +60,13 @@ static void g_bars(void)
                 RGB(240, 232, 210));
     }
     cv_text(112, 0, &FONT_S, "VS", RGB(250, 200, 40));
+    for (i = 0; i < 4u; i++) {                               /* pips: 2 per side, lit per round won */
+        uint32_t side = i / 2u, n = i % 2u, px = side ? 123u + n * 7u : 112u - n * 7u;   /* under VS, between names */
+        uint16_t c = g_wins[side] > n ? RGB(250, 200, 40) : RGB(70, 50, 40);
+        for (y = 20; y < 25u; y++)
+            for (x = 0; x < 5u; x++)
+                cv_px[y * 240u + px + x] = swap16(c);
+    }
     cv_blit(0, 0);
 }
 
@@ -73,6 +85,13 @@ static void g_hurt(gfighter_t *a, gfighter_t *d, int special, uint32_t now)
         g_meter(a, 4);
     } else {
         d->hp -= special ? 26 + (int16_t)(g_rand() % 6u) : 14 + (int16_t)(g_rand() % 5u);
+        g_spark.x = d->x - a->dir * 6;                       /* the spark where it landed, the arena shakes */
+        g_spark.y = G_FLOOR - d->y - 34;
+        g_spark.t0 = now;
+        g_spark.until = now + (special ? 260u : 160u);
+        g_spark.big = (uint8_t)special;
+        g_shake_until = now + (special ? 260u : 120u);
+        g_shake_amp = special ? 4u : 2u;
         d->x += a->dir * (special ? 24 : 12);
         g_set(d, GA_HIT, now);
         d->t0 = now;
@@ -111,20 +130,23 @@ static void g_strike(gfighter_t *a, gfighter_t *d, uint32_t now)
 /* the CPU: walks in, attacks in range, sometimes blocks or steps back */
 static void g_cpu(gfighter_t *me, const gfighter_t *you, uint32_t now, int *mv, int *blk, int *atk, int *jmp, int *sp)
 {
+    static const uint16_t WAIT[3] = {330, 180, 110}, JITTER[3] = {320, 220, 140};
+    static const uint8_t BLOCK[3] = {20, 45, 70}, ATTACK[3] = {26, 40, 55}, SPECIAL[3] = {25, 50, 85};
     static uint32_t next, mode;
     int32_t dist = (you->x - me->x) * me->dir;
     if (now >= next) {
         uint32_t r = g_rand() % 100u;
-        next = now + 180u + g_rand() % 220u;
-        if (you->anim == GA_ATTACK && dist < 90 && r < 45u)
+        next = now + WAIT[g_diff] + g_rand() % JITTER[g_diff];
+        if ((you->anim == GA_ATTACK || you->anim == GA_SPECIAL) && dist < 110 && r < BLOCK[g_diff])
             mode = 2;                                        /* block */
         else if (dist > g_reach(me) - 10)
             mode = r < 85u ? 1u : 0u;                        /* close in */
         else
-            mode = r < 40u ? 3u : r < 55u ? 4u : r < 63u ? 5u : 0u;  /* attack, back off, jump, wait */
+            mode = r < ATTACK[g_diff] ? 3u : r < ATTACK[g_diff] + 15u ? 4u : r < ATTACK[g_diff] + 23u ? 5u : 0u;
+                                                             /* attack, back off, jump, wait */
         if (you->y > 20 && r < 30u)
             mode = 5u;                                       /* jumps after you, now and then */
-        if (me->meter >= G_SPECIAL_COST && dist > 0 && dist < (me->ch ? 150 : (int32_t)GCHAR[me->ch].sreach) && r < 50u)
+        if (me->meter >= G_SPECIAL_COST && dist > 0 && dist < (me->ch ? 150 : (int32_t)GCHAR[me->ch].sreach) && r < SPECIAL[g_diff])
             mode = 6u;                                       /* the special, when it would land */
     }
     *mv = mode == 1u ? me->dir : mode == 4u ? -me->dir : 0;
@@ -199,7 +221,7 @@ static int g_select(void)
     uint32_t sel = 0, now, last = 0, prev_keys = fm1_in.notes, hb = 1u << panel.btn[B_HOME];
     lcd_fill(0, 0, 240, 240, RGB(30, 18, 14));
     g_dojo(G_BAND_Y, 240u - G_BAND_Y);
-    g_say("CHOOSE", "F3 G3 MOVE  F#3 JUMP  G5 HIT");
+    g_say("CHOOSE", G_DIFF_NAME[g_diff]);
     gf[0] = (gfighter_t){70, 1, 0, GA_IDLE, 0, G_HP, 0, 0};
     gf[1] = (gfighter_t){170, -1, 1, GA_IDLE, 0, G_HP, 0, 0};
     for (;;) {
@@ -218,6 +240,10 @@ static int g_select(void)
             sel = 1;
         if (edge & (1u << K_ATTACK) || ob & (1u << panel.btn[B_PLAY]))
             return (int)sel;
+        if (edge & (1u << K_BLOCK)) {                        /* A3: the CPU's difficulty */
+            g_diff = (uint8_t)((g_diff + 1u) % 3u);
+            g_say("CHOOSE", G_DIFF_NAME[g_diff]);
+        }
         if (now - last >= G_FRAME_MS) {
             uint32_t i, x;
             last = now;
@@ -228,6 +254,7 @@ static int g_select(void)
                     for (x = 0; x < 60u; x++)
                         cv_px[8u * 240u + 40u + i * 100u + x] = swap16(RGB(250, 200, 40));
             cv_text(sel ? 140 : 40, 0, &FONT_S, "P1", RGB(250, 200, 40));
+            cv_text(188, 0, &FONT_S, "A3", RGB(150, 130, 110));
             cv_blit(0, 216);
         }
     }
@@ -265,16 +292,22 @@ static int g_stage_select(void)
     }
 }
 
-/* one fight, the player as fighter p. Returns 0 to fight again, -1 HOME */
-static int g_fight(uint32_t p)
+/* one round, the player as fighter p; the meters carry over. Returns 0 the player won it, 1 the CPU, 2 a double
+ * K.O., -1 HOME */
+static int g_round(uint32_t p, uint32_t round)
 {
-    uint32_t now = fm1_ms, last = 0, ko_t = 0, hb = 1u << panel.btn[B_HOME], acc = 0, say_t = 0;
-    int16_t shown[4] = {-1, -1, -1, -1};
+    uint32_t now = fm1_ms, last = 0, ko_t = 0, hb = 1u << panel.btn[B_HOME], acc = 0, say_t = 0, start = now;
+    int16_t shown[4] = {-1, -1, -1, -1}, m0 = gf[0].meter, m1 = gf[1].meter;
+    char title[8] = "ROUND 1";
     gf[0] = (gfighter_t){60, 1, (uint8_t)p, GA_IDLE, 0, G_HP, now, 0};
     gf[1] = (gfighter_t){180, -1, (uint8_t)(p ^ 1u), GA_IDLE, 0, G_HP, now, 0};
+    gf[0].meter = round > 1u ? m0 : 0;
+    gf[1].meter = round > 1u ? m1 : 0;
+    g_spark.until = g_shake_until = 0;
+    title[6] = (char)('0' + round);
     lcd_fill(0, 0, 240, 240, RGB(30, 18, 14));
     g_dojo(32, 240u - 32u);
-    g_say("FIGHT", 0);
+    g_say(title, 0);
     for (;;) {
         uint32_t ob, keys = fm1_in.notes, btn = fm1_in.buttons;
         int mv, blk, atk, jmp, sp, cmv, cblk, catk, cjmp, csp, right, left;
@@ -290,7 +323,17 @@ static int g_fight(uint32_t p)
         last = now;
         ob = acc;
         acc = 0;
-        if (!ko_t && now - gf[0].t0 > 900u && now - gf[0].t0 < 900u + G_FRAME_MS + 10u)
+        if (now - start < 1000u) {                           /* ROUND n, then FIGHT: nobody moves yet */
+            g_band(now, 1);
+            if (shown[0] < 0) {
+                shown[0] = 0;
+                g_bars();
+            }
+            continue;
+        }
+        if (!say_t && !ko_t && now - start < 1000u + G_FRAME_MS + 10u)
+            g_say("FIGHT", 0);
+        if (!ko_t && now - start > 1700u && now - start < 1700u + G_FRAME_MS + 10u)
             g_dojo(44, 48);                                  /* "FIGHT" goes */
         if (say_t && !ko_t && now - say_t > 800u) {          /* a special's name goes */
             say_t = 0;
@@ -350,10 +393,44 @@ static int g_fight(uint32_t p)
             ko_t = now;
             g_say("K.O.", 0);
         }
-        if (ko_t && now - ko_t > 1600u && now - ko_t < 1600u + G_FRAME_MS + 10u)
-            g_say(gf[1].anim == GA_KO ? "YOU WIN" : "YOU LOSE", "G5 AGAIN   HOME QUIT");
-        if (ko_t && now - ko_t > 1700u && (atk || ob & (1u << panel.btn[B_PLAY])))
+        if (ko_t && now - ko_t > 1800u)                      /* the fall shown: the round is over */
+            return gf[0].anim == GA_KO && gf[1].anim == GA_KO ? 2 : gf[1].anim == GA_KO ? 0 : 1;
+    }
+}
+
+/* a match: best of 3 rounds. Returns 0 to play again, -1 HOME */
+static int g_match(uint32_t p)
+{
+    uint32_t round = 1, now, last = 0, t0, prev_keys, hb = 1u << panel.btn[B_HOME];
+    g_wins[0] = g_wins[1] = 0;
+    gf[0].meter = gf[1].meter = 0;
+    while (g_wins[0] < 2u && g_wins[1] < 2u) {
+        int r = g_round(p, round);
+        if (r < 0)
+            return -1;
+        if (r < 2)
+            g_wins[r]++;
+        round++;
+    }
+    g_bars();
+    g_say(g_wins[0] == 2u ? "YOU WIN" : "YOU LOSE", "G5 AGAIN   HOME QUIT");
+    t0 = fm1_ms;
+    prev_keys = fm1_in.notes;
+    fm1_input_edges(0);
+    for (;;) {                                               /* the winner stands, the loser lies */
+        uint32_t ob = fm1_input_edges(0), keys = fm1_in.notes, edge = keys & ~prev_keys;
+        prev_keys = keys;
+        fm1_wdt_feed();
+        usb_retry(fm1_ms);
+        now = fm1_ms;
+        if (ob & hb)
+            return -1;
+        if (now - t0 > 500u && (edge & (1u << K_ATTACK) || ob & (1u << panel.btn[B_PLAY])))
             return 0;
+        if (now - last >= G_FRAME_MS) {
+            last = now;
+            g_band(now, 1);
+        }
     }
 }
 
@@ -366,7 +443,7 @@ static void game_run(void)
     fm1_input_edges(0);
     fm1_input_note_edges();
     while ((p = g_select()) >= 0 && g_stage_select() >= 0)
-        while (g_fight((uint32_t)p) == 0) {}
+        while (g_match((uint32_t)p) == 0) {}
     game_on = 0;
     fm1_input_edges(0);
     fm1_input_note_edges();
