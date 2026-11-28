@@ -7,7 +7,7 @@ fighting game. Everything else is SLOOP as released.
 
 ![Select, fight, jump, win](docs/fighter/screens.png)
 
-![Stages: dojo, sunset beach, night rooftop](docs/fighter/stages.png)
+![Stages: dojo, sunset beach, night rooftop, jungle, desert](docs/fighter/stages.png)
 
 ![Specials: crescent, flash step](docs/fighter/specials.png)
 
@@ -33,8 +33,8 @@ Rescue: hold **OCT−** while switching on. Back to stock: M-VAVE's **M-UPGRADE*
 | F#5 (the highest black key) | special move, when the blue meter is full |
 | HOME | quit back to SLOOP |
 
-Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3; **A3** sets the CPU: EASY, NORMAL, HARD; then G5), then a stage — **DOJO**, **SUNSET BEACH** or
-**NIGHT ROOFTOP** (F3 / G3, then G5). The CPU plays the other fighter. **Best of 3 rounds**: health resets each round,
+Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3; **A3** sets the CPU: EASY, NORMAL, HARD; then G5), then a stage — **DOJO**, **SUNSET BEACH**, **NIGHT ROOFTOP**, **JUNGLE** or
+**DESERT** (F3 / G3, then G5). The CPU plays the other fighter. **Best of 3 rounds**: health resets each round,
 special meters carry over, the pips under VS count rounds won. G5 after a match plays again on the same stage.
 Clean hits throw a spark and shake the arena (more for specials).
 
@@ -56,7 +56,7 @@ To make room, SLOOP's built-in **STRGS** (strings) sample set was taken out (20 
 ## How it is built
 
 - `firmware/src/game.c` — the game: select screen, fight, CPU, health bars, K.O.
-- `firmware/src/game_gfx.c` — the three stages (drawn by code, no images) and the sprite drawing (also used by the splash).
+- `firmware/src/game_gfx.c` — the five stages (drawn by code, no images) and the sprite drawing (also used by the splash).
 - `firmware/src/fighters_data.h` — the sprites, converted by `tools/gen_fighters.py` from the packs' sheets
   (~9 KB: 34 frames, 16 colours per fighter, RLE; drawn at 1.5x and 1.75x so both stand ~60 px tall). The original sheets are **not** in this repository
   (`assets/fighters-src/` is git-ignored): put them there to regenerate.

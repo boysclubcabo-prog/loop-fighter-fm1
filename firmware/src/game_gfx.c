@@ -108,12 +108,67 @@ static uint16_t roof_px(uint32_t x, uint32_t y)
     return y < 80u ? RGB(12, 14, 36) : RGB(24, 22, 56);
 }
 
-#define G_STAGES 3
-static const char *const G_STAGE_NAME[G_STAGES] = {"DOJO", "SUNSET BEACH", "NIGHT ROOFTOP"};
+/* a triangle wave 0 .. p/2 (for dunes and canopies, no trig) */
+static uint32_t g_tri(uint32_t x, uint32_t p) { uint32_t m = x % p; return m < p / 2u ? m : p - m; }
+
+/* ---- jungle: a layered canopy, trunks, hanging vines, light shafts, a mossy floor */
+static uint16_t jungle_px(uint32_t x, uint32_t y)
+{
+    uint32_t t = (x + 30u) % 70u;
+    if (y >= 204u)                                           /* mossy dirt, grass on top */
+        return y < 208u ? ((x % 5u) < 3u ? RGB(70, 140, 50) : RGB(50, 110, 40))
+                        : ((x * 7u + y * 13u) % 17u == 0u) ? RGB(60, 40, 24) : RGB(92, 64, 36);
+    if (t < 12u && y > 30u)                                  /* tree trunks */
+        return t == 0u || t == 11u ? RGB(34, 22, 16) : (t < 4u) ? RGB(58, 40, 26) : RGB(80, 56, 34);
+    if (y < 34u + g_tri(x * 3u, 46u) / 2u)                   /* the near canopy */
+        return ((x + y) % 7u) < 2u ? RGB(30, 90, 40) : RGB(22, 66, 30);
+    if ((x * 11u) % 37u == 0u && y < 120u + (x % 50u))      /* hanging vines */
+        return (y % 9u) < 2u ? RGB(90, 170, 70) : RGB(46, 110, 40);
+    if (((x + 240u - y / 2u) % 60u) < 8u && y < 180u)        /* light shafts */
+        return RGB(116, 160, 92);
+    if (y > 150u - g_tri(x * 2u, 64u) / 3u)                  /* undergrowth, then the deep green behind */
+        return ((x * 3u + y) % 11u) < 3u ? RGB(48, 120, 52) : RGB(34, 96, 42);
+    return y < 90u ? RGB(46, 92, 58) : RGB(58, 108, 64);
+}
+
+/* ---- desert: a hot sky, a high sun, mesas and cacti on the horizon, dunes, sand */
+static uint16_t desert_px(uint32_t x, uint32_t y)
+{
+    int32_t dx = (int32_t)x - 186, dy = (int32_t)y - 64;
+    uint32_t dune = 150u + g_tri(x + 40u, 160u) / 5u, far = 128u + g_tri(x * 2u + 17u, 150u) / 8u;
+    if (y >= 204u)                                           /* the sand they stand on, wind ripples */
+        return y == 204u ? RGB(250, 214, 140) : (((x + (y - 204u) * 6u) % 18u) < 2u) ? RGB(206, 150, 84)
+                                                                                     : RGB(232, 180, 108);
+    if (y >= dune)                                           /* the near dune, lit from the right */
+        return ((x + 40u) % 160u) > 80u ? RGB(236, 186, 112) : RGB(214, 158, 92);
+    if ((x >= 132u && x < 136u && y >= 118u) || (x >= 128u && x < 132u && y >= 124u && y < 130u) ||
+        (x >= 136u && x < 140u && y >= 120u && y < 127u) || (x >= 128u && x < 130u && y >= 118u && y < 130u) ||
+        (x >= 138u && x < 140u && y >= 114u && y < 127u))   /* a cactus */
+        return RGB(56, 110, 60);
+    if (y >= far)                                            /* the far dunes */
+        return RGB(196, 136, 84);
+    if ((x < 70u && y >= 104u && y >= 104u + (x < 14u ? 14u - x : 0u)) ||
+        (x >= 200u && y >= 112u && y >= 112u + (x > 226u ? x - 226u : 0u)))   /* mesas */
+        return (y % 6u) == 0u ? RGB(120, 60, 44) : RGB(150, 78, 54);
+    if (dx * dx + dy * dy < 18 * 18)                         /* the sun, and its glow */
+        return RGB(255, 246, 200);
+    if (dx * dx + dy * dy < 26 * 26)
+        return RGB(255, 214, 140);
+    return y < 50u ? RGB(80, 150, 220) : y < 90u ? RGB(130, 186, 230) : RGB(232, 206, 170);
+}
+
+#define G_STAGES 5
+static const char *const G_STAGE_NAME[G_STAGES] = {"DOJO", "SUNSET BEACH", "NIGHT ROOFTOP", "JUNGLE", "DESERT"};
 static uint8_t g_stage;
 static uint16_t stage_px(uint32_t x, uint32_t y)
 {
-    return g_stage == 1u ? beach_px(x, y) : g_stage == 2u ? roof_px(x, y) : dojo_px(x, y);
+    switch (g_stage) {
+    case 1: return beach_px(x, y);
+    case 2: return roof_px(x, y);
+    case 3: return jungle_px(x, y);
+    case 4: return desert_px(x, y);
+    default: return dojo_px(x, y);
+    }
 }
 
 /* the static parts: the stage once, then the bars and names */

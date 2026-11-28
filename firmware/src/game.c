@@ -1,6 +1,6 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
 /* The hidden fighting game: hold GLO + SAVE for 1 s. Pick MARTIAL HERO or SAMURAI, fight the other one (the CPU)
- * on one of three stages (DOJO, SUNSET BEACH, NIGHT ROOFTOP), first to empty the other's health bar wins. HOME quits back to SLOOP. No sound effects.
+ * on one of five stages (DOJO, SUNSET BEACH, NIGHT ROOFTOP, JUNGLE, DESERT), first to empty the other's health bar wins. HOME quits back to SLOOP. No sound effects.
  *
  * Keys (the lowest keys, and the highest):  F3 left   G3 right   F#3 jump   A3 block   G5 attack   F#5 special
  * (when its meter is full: hits landed and taken fill it).  OCT- / OCT+ also move.
