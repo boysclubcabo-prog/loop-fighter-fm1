@@ -158,7 +158,7 @@ static void g_cpu(gfighter_t *me, const gfighter_t *you, uint32_t now, int *mv, 
         mode = 0;
 }
 
-#define G_JUMP_V 10                          /* take-off speed (px / frame): ~55 px high, ~1 s in the air */
+#define G_JUMP_V 14                          /* take-off speed (px / frame): ~56 px high, ~0.65 s in the air */
 static void g_update(gfighter_t *f, int mv, int blk, int atk, int jmp, int sp, uint32_t now)
 {
     if (f->anim == GA_SPECIAL && now - f->t0 < (uint32_t)GCHAR[f->ch].anim[GA_SPECIAL].n * GCHAR[f->ch].anim[GA_SPECIAL].ms) {
@@ -174,9 +174,9 @@ static void g_update(gfighter_t *f, int mv, int blk, int atk, int jmp, int sp, u
     }
     if (f->y > 0 || f->vy > 0) {                             /* in the air: gravity, a little steering */
         f->y += f->vy;
-        f->vy -= 1;
+        f->vy -= f->vy > 0 ? 2 : 3;                          /* gravity: harder on the way down (no floating) */
         if (f->anim != GA_KO)
-            f->x += mv * 3;
+            f->x += mv * 4;
         if (f->y <= 0) {                                     /* landed */
             f->y = 0;
             f->vy = 0;
@@ -208,7 +208,7 @@ static void g_update(gfighter_t *f, int mv, int blk, int atk, int jmp, int sp, u
     } else if (blk) {
         g_set(f, GA_BLOCK, now);
     } else if (mv) {
-        f->x += mv * 4;
+        f->x += mv * 6;
         g_set(f, GA_WALK, now);
     } else {
         g_set(f, GA_IDLE, now);

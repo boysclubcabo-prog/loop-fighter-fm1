@@ -80,9 +80,9 @@ static const gfrm_t GFRM[] = {
     {20696, 236, 19, 34, -11, -34},
 };
 static const uint16_t GPAL0[16] = {0, 0xFFFF, 0xFFDF, 0xBD99, 0xE572, 0xCCF0, 0xAC6F, 0xA3CC, 0x8B8B, 0x7B08, 0x5285, 0x4204, 0x2947, 0x18C4, 0x18A4, 0x0862};
-static const ganim_t GANIM0[GA_COUNT] = {{0, 10, 100}, {10, 8, 70}, {18, 9, 50}, {27, 1, 100}, {28, 1, 220}, {29, 8, 100}, {12, 1, 100}, {37, 7, 75}};
+static const ganim_t GANIM0[GA_COUNT] = {{0, 10, 100}, {10, 8, 55}, {18, 9, 50}, {27, 1, 100}, {28, 1, 220}, {29, 8, 100}, {12, 1, 100}, {37, 7, 75}};
 static const uint16_t GPAL1[16] = {0, 0xFFFF, 0xFFFF, 0xC67B, 0xCDF6, 0xE4ED, 0x9517, 0x9BEE, 0x426D, 0x2969, 0x5965, 0x38E4, 0x50E4, 0x20E6, 0x18C6, 0x0843};
-static const ganim_t GANIM1[GA_COUNT] = {{44, 10, 100}, {54, 8, 70}, {62, 7, 65}, {44, 1, 100}, {69, 4, 80}, {72, 1, 120}, {56, 1, 100}, {62, 7, 50}};
+static const ganim_t GANIM1[GA_COUNT] = {{44, 10, 100}, {54, 8, 55}, {62, 7, 65}, {44, 1, 100}, {69, 4, 80}, {72, 1, 120}, {56, 1, 100}, {62, 7, 50}};
 typedef struct { const char *name; const uint16_t *pal; const ganim_t *anim; uint8_t k4, hitf, reach, sreach; } gchar_t;  /* k4: the scale in quarters; sreach: the special's */
 static const gchar_t GCHAR[] = {
     {"MARTIAL HERO", GPAL0, GANIM0, 6, 6, 78, 78},

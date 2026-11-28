@@ -28,7 +28,7 @@ Rescue: hold **OCT−** while switching on. Back to stock: M-VAVE's **M-UPGRADE*
 |---|---|
 | F3 / G3 (or OCT− / OCT+) | move left / right |
 | A3 (hold) | block (blocked hits do a little damage) |
-| F5 (the highest F) | jump (move and attack in the air; jump over the other fighter) |
+| F5 (the highest F) | jump (~56 px, 0.7 s: up fast, down faster; move and attack in the air; jump over the other fighter) |
 | G5 (the highest key, or PLAY) | sword attack |
 | F#5 (the highest black key) | special move, when the blue meter is full |
 | HOME | quit back to SLOOP |

@@ -32,7 +32,7 @@ OUT = ROOT / "firmware" / "src" / "fighters_data.h"
 FIGHTERS = [
     ("MARTIAL HERO", 6, 126, 6, [
         ("hero_idle", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 100),
-        ("hero_run", [0, 1, 2, 3, 4, 5, 6, 7], 70),
+        ("hero_run", [0, 1, 2, 3, 4, 5, 6, 7], 55),
         ("hero_attack", [0, 1, 2, 3, 4, 5, 6, 7, 8], 50),
         ("hero_guard", [0], 100),
         ("hero_death", [2], 220),
@@ -42,7 +42,7 @@ FIGHTERS = [
     ]),
     ("SAMURAI", 7, 96, 4, [
         ("samurai_idle", [0, 1, 2, 3, 4, 5, 6, 7, 8, 9], 100),
-        ("samurai_run", [0, 2, 4, 6, 8, 10, 12, 14], 70),
+        ("samurai_run", [0, 2, 4, 6, 8, 10, 12, 14], 55),
         ("samurai_attack", [0, 1, 2, 3, 4, 5, 6], 65),
         ("samurai_idle", [0], 100),
         ("samurai_hit", [0, 1, 2, 3], 80),
