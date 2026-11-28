@@ -2,7 +2,7 @@
 /* The hidden fighting game: hold GLO + SAVE for 1 s. Pick MARTIAL HERO or SAMURAI, fight the other one (the CPU)
  * in a dojo, first to empty the other's health bar wins. HOME quits back to SLOOP. No sound effects.
  *
- * Keys (the lowest white keys and C5):  F3 left   G3 right   A3 block   B3 jump   C5 attack.  OCT- / OCT+ also move.
+ * Keys (the lowest white keys and C5):  F3 left   G3 right   F#3 jump   A3 block   C5 attack.  OCT- / OCT+ also move.
  *
  * Cheap on purpose: the dojo is drawn by code (no image), the sprites are RLE (fighters_data.h, ~12 KB), the screen
  * is redrawn only where the fighters are (one 240 x 124 band, 20 frames/s), the health bars only when they change.
@@ -145,7 +145,7 @@ static int g_select(void)
     uint32_t sel = 0, now, last = 0, prev_keys = fm1_in.notes, hb = 1u << panel.btn[B_HOME];
     lcd_fill(0, 0, 240, 240, RGB(30, 18, 14));
     g_dojo(G_BAND_Y, 240u - G_BAND_Y);
-    g_say("CHOOSE", "F3 G3 MOVE  B3 JUMP  C5 HIT");
+    g_say("CHOOSE", "F3 G3 MOVE  F#3 JUMP  C5 HIT");
     gf[0] = (gfighter_t){70, 1, 0, GA_IDLE, 0, G_HP, 0, 0};
     gf[1] = (gfighter_t){170, -1, 1, GA_IDLE, 0, G_HP, 0, 0};
     for (;;) {
