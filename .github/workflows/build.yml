@@ -22,8 +22,8 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     env:
-      JIELI_TOOLCHAIN: ${{ github.workspace }}/../jieli/toolchain
-      AC79_SDK: ${{ github.workspace }}/../ac79
+      JIELI_TOOLCHAIN: ${{ runner.temp }}/jieli/toolchain
+      AC79_SDK: ${{ runner.temp }}/ac79
     steps:
       - uses: actions/checkout@v4
 
@@ -39,13 +39,13 @@ jobs:
         uses: actions/cache@v4
         with:
           path: |
-            ${{ github.workspace }}/../jieli
-            ${{ github.workspace }}/../ac79
+            ${{ runner.temp }}/jieli
+            ${{ runner.temp }}/ac79
           key: jieli-linux-ac79-v1.2.1-v1
 
       - name: JieLi toolchain
         if: steps.cache.outputs.cache-hit != 'true'
-        run: sh tools/get_toolchain.sh "${{ github.workspace }}/../jieli"
+        run: sh tools/get_toolchain.sh "${{ runner.temp }}/jieli"
 
       - name: JieLi AC79 SDK (the three files the package needs)
         if: steps.cache.outputs.cache-hit != 'true'
