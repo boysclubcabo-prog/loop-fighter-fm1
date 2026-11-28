@@ -1,66 +1,84 @@
 /* SPDX-License-Identifier: GPL-3.0-only */
-/* SLOOP boot splash: the logo (tools/gen_logo.py -> sloop_logo.h: 16 colours, RLE runs of
- * (run - 1) << 4 | colour), drawn into the canvas in bands of at most 120 rows. */
+/* Monkey Jedi boot splash (replaces the SLOOP logo): a four-frame fighter idle animation and an
+ * arcade title (tools/gen_monkey_logo.py -> monkey_logo.h: 16 colours, RLE runs of
+ * (run - 1) << 4 | colour), drawn scaled into the canvas in bands of at most 120 rows. */
 #ifndef UI_SMALL                 /* (2.7) compiled for size: not the audio path (gfx.c UI_SMALL); the host tests: nothing */
 #define UI_SMALL
 #endif
-#ifndef FELUCCA_LOGO_TEXT       /* (2.7) 1: the boot logo as text, "S" and "LOOP" in the four track colours (4.6 KB of flash
-                                 * less: tools/build.py builds so by itself when the flash is full) */
+#ifndef FELUCCA_LOGO_TEXT       /* (2.7) 1: the boot logo as text (less flash: tools/build.py builds so by itself
+                                 * when the flash is full) */
 #define FELUCCA_LOGO_TEXT 0
 #endif
+#define SPLASH_FRAME_MS 150u
+
 #if FELUCCA_LOGO_TEXT
-UI_SMALL static void sloop_logo_draw(uint32_t y0)
+UI_SMALL static void splash_art(void)
 {
-    static const char L[5] = {'S', 'L', 'O', 'O', 'P'};
-    uint32_t i, w = text_w(&FONT_L, "SLOOP"), k = w * 3u <= 232u ? 3u : 2u, h = 32u, off, y, x;
-    int32_t px = 0;
-    char c[2] = {0, 0};
-    cv_begin(240, h * k, C_BLACK);
-    for (i = 0; i < 5u; i++) {                          /* small, at the top left: S white, L O O P the tracks' colours */
-        c[0] = L[i];
-        px = cv_text(px, 0, &FONT_L, c, i ? TE_COL_DEF[i - 1u] : C_WHITE);
-    }
-    off = (240u - w * k) / 2u;
-    for (y = h * k; y-- > 0;)                           /* then k times as big, in place (from the end: nothing read is
-                                                         * overwritten before) */
-        for (x = w * k; x-- > 0;)
-            cv_px[y * 240u + off + x] = cv_px[(y / k) * 240u + x / k];
-    for (y = 0; y < h * k; y++)                         /* (the small one's left-over columns) */
-        for (x = 0; x < off; x++)
-            cv_px[y * 240u + x] = swap16(C_BLACK);
-    cv_blit(0, y0 + 60u);
+    cv_begin(240, 32, C_BLACK);
+    cv_text(120 - text_w(&FONT_L, "MONKEY JEDI") / 2, 0, &FONT_L, "MONKEY JEDI", C_WHITE);
+    cv_blit(0, 90);
 }
+UI_SMALL static void splash_frame(uint32_t f) { (void)f; }
+#define SPLASH_CREDIT_Y 202u
 #else
-#include "sloop_logo.h"
-UI_SMALL static void sloop_logo_draw(uint32_t y0)
+#include "monkey_logo.h"
+/* an RLE image (w x h, colour 0 = the black background) drawn k times as big at (x, y) */
+UI_SMALL static void splash_rle(const uint8_t *rle, uint32_t n, uint32_t w, uint32_t h, uint32_t k, uint32_t x,
+                                uint32_t y)
 {
-    uint32_t r0;
-    for (r0 = 0; r0 < SLOOP_SPLASH_H; r0 += 120u) {
-        uint32_t rows = SLOOP_SPLASH_H - r0 > 120u ? 120u : SLOOP_SPLASH_H - r0;
-        uint32_t lo = r0 * SLOOP_SPLASH_W, hi = (r0 + rows) * SLOOP_SPLASH_W, pos = 0, i;
-        cv_begin(SLOOP_SPLASH_W, rows, C_BLACK);
-        for (i = 0; i < sizeof SLOOP_SPLASH_RLE && pos < hi; i++) {
-            uint32_t run = (SLOOP_SPLASH_RLE[i] >> 4) + 1u, c = SLOOP_SPLASH_RLE[i] & 15u, p;
-            if (c && pos + run > lo)
-                for (p = pos < lo ? lo : pos; p < pos + run && p < hi; p++)
-                    cv_px[p - lo] = swap16(SLOOP_SPLASH_PAL[c]);
+    uint32_t sw = w * k, band = 120u / k * k, r0;
+    for (r0 = 0; r0 < h * k; r0 += band) {
+        uint32_t rows = h * k - r0 > band ? band : h * k - r0;
+        uint32_t lo = r0 / k * w, hi = (r0 + rows) / k * w, pos = 0, i;
+        cv_begin(sw, rows, C_BLACK);
+        for (i = 0; i < n && pos < hi; i++) {
+            uint32_t run = (rle[i] >> 4) + 1u, c = rle[i] & 15u, p, a, b;
+            if (c && pos + run > lo) {
+                uint16_t v = swap16(MJ_PAL[c]);
+                for (p = pos < lo ? lo : pos; p < pos + run && p < hi; p++) {
+                    uint16_t *d = &cv_px[((p - lo) / w * k) * sw + (p % w) * k];
+                    for (b = 0; b < k; b++)
+                        for (a = 0; a < k; a++)
+                            d[b * sw + a] = v;
+                }
+            }
             pos += run;
         }
-        cv_blit((240u - SLOOP_SPLASH_W) / 2u, y0 + r0);
+        cv_blit(x, y + r0);
     }
 }
+UI_SMALL static void splash_frame(uint32_t f)
+{
+    f %= MJ_FRAMES;
+    splash_rle(MJ_RLE + MJ_OFF[f], MJ_OFF[f + 1] - MJ_OFF[f], MJ_W, MJ_H, MJ_K, (240u - MJ_W * MJ_K) / 2u, MJ_Y);
+}
+UI_SMALL static void splash_art(void)
+{
+    splash_frame(0);
+    splash_rle(MJ_T_RLE, sizeof MJ_T_RLE, MJ_T_W, MJ_T_H, MJ_T_K, (240u - MJ_T_W * MJ_T_K) / 2u, MJ_T_Y);
+}
+#define SPLASH_CREDIT_Y MJ_CREDIT_Y
 #endif
 
-/* the boot screen: the logo, the version, where it comes from */
+/* the boot screen: the art, then where it comes from ("based on SLOOP 2.8.5") */
 UI_SMALL static void sloop_splash(void)
 {
+    static const char BASED[] = "based on ";
+    int32_t w = text_w(&FONT_S, BASED) + text_w(&FONT_S, FELUCCA_VERSION), x;
     lcd_fill(0, 0, 240, 240, C_BLACK);
-    sloop_logo_draw(10);
-    const char *v = FELUCCA_VERSION;
-    if (v[0] == 'S' && v[1] == 'L' && v[5] == ' ')
-        v += 6;                                         /* "SLOOP 1.0" -> "1.0" under the wordmark */
-    cv_begin(240, 36, C_BLACK);
-    cv_text(120 - text_w(&FONT_S, v) / 2, 0, &FONT_S, v, RGB(196, 196, 204));
-    cv_text(120 - text_w(&FONT_S, "based on felucca") / 2, 18, &FONT_S, "based on felucca", RGB(96, 96, 104));
-    cv_blit(0, 202);
+    splash_art();
+    cv_begin(240, 18, C_BLACK);
+    x = cv_text(120 - w / 2, 0, &FONT_S, BASED, RGB(96, 96, 104));
+    cv_text(x, 0, &FONT_S, FELUCCA_VERSION, RGB(140, 140, 150));
+    cv_blit(0, SPLASH_CREDIT_Y);
+}
+
+/* the logo's moment at power-on (main.c): the idle animation plays instead of a plain wait */
+__attribute__((unused)) UI_SMALL static void sloop_splash_play(uint32_t ms)
+{
+    uint32_t t, f = 0;
+    for (t = 0; t < ms; t += SPLASH_FRAME_MS) {
+        splash_frame(++f);
+        fm1_delay_ms(SPLASH_FRAME_MS);
+    }
 }
