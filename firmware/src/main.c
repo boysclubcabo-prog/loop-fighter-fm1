@@ -250,7 +250,7 @@ UI_SMALL static void fm1_main(void)
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
-    sloop_splash_play(1200);                            /* (the logo stays a moment: the Monkey Jedi idle loop) */
+    sloop_splash_play(1500);                            /* (the logo stays a moment: the fighters face off) */
     lcd_fill(0, 0, 240, 240, C_BLACK);
 
     healthy_since = fm1_ms;
@@ -313,6 +313,7 @@ UI_SMALL static void fm1_main(void)
                 fm1_enter_uboot();
             }
         }
+        game_poll();                                    /* GLO + SAVE held 1 s: the fighting game (game.c) */
 #if FELUCCA_OTA
         ed_service();                                   /* web editor SysEx */
         ota_service();                                  /* M-UPGRADE handshake */

@@ -1,0 +1,144 @@
+/* SPDX-License-Identifier: GPL-3.0-only */
+/* The fighting game's graphics (game.c), also the boot splash's (splash.c): the dojo drawn by code, the fighters'
+ * RLE sprites (fighters_data.h) drawn scaled and mirrored into one 240 x 124 arena band. */
+#ifndef GAME_GFX_C
+#define GAME_GFX_C
+#include "fighters_data.h"
+
+
+#define G_FRAME_MS 50u
+#define G_BAND_Y 92u                         /* the arena band: rows 92 .. 215, the floor line at 206 */
+#define G_BAND_H 124u
+#define G_FLOOR 206
+#define G_HP 100
+enum { K_LEFT = 0, K_RIGHT = 2, K_BLOCK = 4, K_ATTACK = 19 };   /* note keys: F3, G3, A3, C5 */
+
+typedef struct {
+    int32_t x;                               /* the anchor (between the feet), screen pixels */
+    int8_t dir;                              /* +1 faces right */
+    uint8_t ch, anim, hit_done;
+    int16_t hp;
+    uint32_t t0;                             /* the anim's start (ms) */
+    uint32_t flash;                          /* a blocked hit's spark, until (ms) */
+} gfighter_t;
+
+static gfighter_t gf[2];
+static uint32_t g_rng = 0x2545F491u;
+static uint32_t g_rand(void) { g_rng ^= g_rng << 13; g_rng ^= g_rng >> 17; g_rng ^= g_rng << 5; return g_rng; }
+
+/* ---- the dojo, drawn by code: a dark wood wall, a beam, lit paper screens, pillars, a plank floor */
+static uint16_t dojo_px(uint32_t x, uint32_t y)
+{
+    uint32_t px;
+    if (y >= 212u) {                                         /* floor: planks, lighter near the wall */
+        uint32_t row = (y - 212u) / 7u;
+        if ((y - 212u) % 7u == 0u)
+            return RGB(70, 38, 22);
+        if (((x + row * 53u) % 61u) == 0u)
+            return RGB(78, 44, 26);
+        return y < 222u ? RGB(150, 92, 52) : RGB(128, 76, 42);
+    }
+    if (y >= 204u)                                           /* baseboard */
+        return y == 204u ? RGB(120, 70, 40) : RGB(48, 26, 16);
+    if (y < 34u)                                             /* top wall, under the health bars */
+        return RGB(30, 18, 14);
+    if (y < 44u)                                             /* the beam */
+        return y == 34u ? RGB(120, 72, 42) : y >= 42u ? RGB(40, 22, 14) : RGB(84, 50, 30);
+    px = x % 80u;
+    if (px < 8u)                                             /* pillars between the screens */
+        return px == 7u ? RGB(70, 42, 26) : RGB(46, 28, 18);
+    if (y < 48u || y > 198u || px < 11u || px > 76u)         /* the screens' wooden frames */
+        return RGB(66, 40, 24);
+    if ((y - 48u) % 15u == 0u || (px - 11u) % 13u == 0u)     /* shoji lattice */
+        return RGB(92, 60, 36);
+    return y < 120u ? RGB(196, 154, 96) : RGB(176, 134, 80); /* lantern-lit paper */
+}
+
+/* the static parts: the whole dojo once, then the bars and names */
+static void g_dojo(uint32_t y0, uint32_t h)
+{
+    uint32_t y, x;
+    cv_begin(240, h, 0);
+    for (y = 0; y < cv_h; y++)
+        for (x = 0; x < 240u; x++)
+            cv_px[y * 240u + x] = swap16(dojo_px(x, y0 + y));
+    cv_blit(0, y0);
+}
+
+/* a sprite frame into the band, k times as big, mirrored when facing left; white when flash */
+static void g_sprite(const gfighter_t *f, uint32_t frame, int white)
+{
+    const gchar_t *c = &GCHAR[f->ch];
+    const gfrm_t *fr = &GFRM[frame];
+    const uint8_t *r = GDATA + fr->off;
+    int32_t k = c->k, w = fr->w, pos = 0, i, x0, y0;
+    y0 = G_FLOOR + fr->oy * k - (int32_t)G_BAND_Y;
+    x0 = f->dir > 0 ? f->x + fr->ox * k : f->x - (fr->ox + w) * k;
+    for (i = 0; i < fr->len; i++) {
+        int32_t run = (r[i] >> 4) + 1, col = r[i] & 15, p;
+        if (col) {
+            uint16_t v = swap16(white ? 0xFFFFu : c->pal[col]);
+            for (p = pos; p < pos + run; p++) {
+                int32_t sx = p % w, sy = p / w, a, b;
+                int32_t X = x0 + (f->dir > 0 ? sx : w - 1 - sx) * k, Y = y0 + sy * k;
+                for (b = 0; b < k; b++)
+                    for (a = 0; a < k; a++) {
+                        int32_t xx = X + a, yy = Y + b;
+                        if (xx >= 0 && xx < 240 && yy >= 0 && yy < (int32_t)G_BAND_H)
+                            cv_px[yy * 240 + xx] = v;
+                    }
+            }
+        }
+        pos += run;
+    }
+}
+
+static uint32_t g_frame(const gfighter_t *f, uint32_t now)
+{
+    const ganim_t *a = &GCHAR[f->ch].anim[f->anim];
+    uint32_t i = (now - f->t0) / a->ms;
+    if (f->anim == GA_IDLE || f->anim == GA_WALK)
+        i %= a->n;
+    else if (i >= a->n)
+        i = a->n - 1u;
+    return a->first + i;
+}
+
+/* the arena band: the dojo behind, both fighters, a blocked hit's spark */
+static void g_band(uint32_t now, int ko_blink)
+{
+    uint32_t y, x, i;
+    cv_begin(240, G_BAND_H, 0);
+    for (y = 0; y < G_BAND_H; y++)
+        for (x = 0; x < 240u; x++)
+            cv_px[y * 240u + x] = swap16(dojo_px(x, G_BAND_Y + y));
+    for (i = 0; i < 2u; i++) {
+        const gfighter_t *f = &gf[i];
+        uint32_t fr = g_frame(f, now);
+        int white = f->anim == GA_HIT && now - f->t0 < 60u;
+        if (f->anim == GA_KO && GCHAR[f->ch].anim[GA_KO].n == 1u && ko_blink && ((now - f->t0) / 120u) & 1u)
+            continue;                                        /* (a KO without a fall: it blinks) */
+        g_sprite(f, fr, white);
+        if (now < f->flash) {                                /* spark in front of the guard */
+            int32_t sx = f->x + f->dir * 22, sy = G_FLOOR - 50 - (int32_t)G_BAND_Y, d;
+            for (d = -6; d <= 6; d++) {
+                if (sx + d >= 0 && sx + d < 240) cv_px[sy * 240 + sx + d] = 0xFFFFu;
+                if (sy + d >= 0 && sy + d < (int32_t)G_BAND_H && sx >= 0 && sx < 240) cv_px[(sy + d) * 240 + sx] = 0xFFFFu;
+            }
+        }
+    }
+    cv_blit(0, G_BAND_Y);
+}
+
+/* a message over the wall, above the arena band (rows 44 .. 91) */
+static void g_say(const char *a, const char *b)
+{
+    cv_begin(240, 48, RGB(30, 18, 14));
+    cv_text(120 - text_w(&FONT_L, a) / 2, 0, &FONT_L, a, RGB(250, 200, 40));
+    if (b)
+        cv_text(120 - text_w(&FONT_S, b) / 2, 32, &FONT_S, b, RGB(240, 232, 210));
+    cv_blit(0, 44);
+}
+static int32_t g_reach(const gfighter_t *f) { return GCHAR[f->ch].reach > 76 ? 76 : GCHAR[f->ch].reach; }
+
+#endif

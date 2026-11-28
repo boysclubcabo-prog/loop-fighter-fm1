@@ -1,3 +1,7 @@
 build/
 .DS_Store
 __pycache__/
+
+# fighter sprite sheets (asset packs; the Samurai pack may not be redistributed as an asset):
+# only the converted firmware data (firmware/src/fighters_data.h) is committed
+/assets/fighters-src/
