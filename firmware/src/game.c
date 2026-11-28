@@ -2,7 +2,7 @@
 /* The hidden fighting game: hold GLO + SAVE for 1 s. Pick MARTIAL HERO or SAMURAI, fight the other one (the CPU)
  * on one of five stages (DOJO, SUNSET BEACH, NIGHT ROOFTOP, JUNGLE, DESERT), first to empty the other's health bar wins. HOME quits back to SLOOP. No sound effects.
  *
- * Keys (the lowest keys, and the highest):  F3 left   G3 right   F#3 jump   A3 block   G5 attack   F#5 special
+ * Keys (the lowest keys, and the highest):  F3 left   G3 right   A3 block   F5 jump   G5 attack   F#5 special
  * (when its meter is full: hits landed and taken fill it).  OCT- / OCT+ also move.
  * Best of 3 rounds; the CPU is EASY, NORMAL or HARD (A3 on the select screen). Clean hits spark and shake the arena.
  * Specials: MARTIAL HERO, CRESCENT CLEAVE (a long, slow, heavy crescent slash); SAMURAI, FLASH STEP (dashes through
