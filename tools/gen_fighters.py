@@ -26,28 +26,30 @@ ROOT = Path(__file__).resolve().parents[1]
 SRC = ROOT / "assets" / "fighters-src"
 OUT = ROOT / "firmware" / "src" / "fighters_data.h"
 
-# (name, scale on screen, cell size, the attack's hit frame (index in its kept frames), animations)
+# (name, scale on screen in quarters (6 = 1.5x), cell size, the attack's hit frame (index in its kept frames), animations)
 # reach: how far in front of the anchor the blade gets on the hit frame, in screen pixels
 # animations: (sheet, frames to keep, ms per frame) in the order IDLE, WALK, ATTACK, BLOCK, HIT, KO
 FIGHTERS = [
-    ("MARTIAL HERO", 2, 126, 3, [
+    ("MARTIAL HERO", 6, 126, 3, [
         ("hero_idle", [0, 3, 6], 160),
         ("hero_run", [0, 2, 4, 6], 90),
         ("hero_attack", [0, 2, 4, 6, 8], 80),
         ("hero_guard", [0], 100),
         ("hero_death", [2], 220),
         ("hero_death", [3, 6, 10], 180),
+        ("hero_run", [2], 100),
     ]),
-    ("SAMURAI", 2, 96, 4, [
+    ("SAMURAI", 7, 96, 4, [
         ("samurai_idle", [0, 3, 6], 160),
         ("samurai_run", [0, 4, 8, 12], 90),
         ("samurai_attack", [0, 1, 2, 3, 4, 5, 6], 65),
         ("samurai_idle", [0], 100),
         ("samurai_hit", [0, 1, 3], 100),
         ("samurai_hit", [3], 120),
+        ("samurai_run", [4], 100),
     ]),
 ]
-ANIMS = ["IDLE", "WALK", "ATTACK", "BLOCK", "HIT", "KO"]
+ANIMS = ["IDLE", "WALK", "ATTACK", "BLOCK", "HIT", "KO", "JUMP"]
 
 
 def rgb565(c):
@@ -90,10 +92,14 @@ def main(out):
         ay = ys.max() + 1                                   # the floor: under the idle stance's feet
         foot = xs[ys >= ys.max() - 3]
         ax = int(round((foot.min() + foot.max()) / 2))      # between the feet
-        ranims = []
+        ranims, seen = [], {}
         for sheet, keep, ms in anims:
+            if len(keep) == 1 and (sheet, keep[0]) in seen:     # (a pose already stored: no copy)
+                ranims.append((seen[(sheet, keep[0])], 1, ms))
+                continue
             ranims.append((len(frames), len(keep), ms))
             for i in keep:
+                seen[(sheet, i)] = len(frames)
                 c = cs[sheet][i]
                 m = c[..., 3] > 128
                 y, x = np.where(m)
@@ -105,7 +111,7 @@ def main(out):
                 frames.append((len(data), len(r), x1 - x0, y1 - y0, x0 - ax, y0 - ay))
                 data += r
         hit = frames[ranims[2][0] + hitf]
-        reach = (hit[2] + hit[4]) * k - 6                    # the blade's tip on the hit frame, a little in
+        reach = (hit[2] + hit[4]) * k // 4 - 4               # the blade's tip on the hit frame, a little in
         chars.append((name, k, hitf, reach, pal, ranims))
     L.append("static const gfrm_t GFRM[] = {")
     L += [f"    {{{o}, {n}, {w}, {h}, {ox}, {oy}}}," for o, n, w, h, ox, oy in frames]
@@ -113,7 +119,7 @@ def main(out):
     for ci, (name, k, hitf, reach, pal, ranims) in enumerate(chars):
         L.append(f"static const uint16_t GPAL{ci}[16] = {{0, " + ", ".join(f"0x{rgb565(c):04X}" for c in pal) + "};")
         L.append(f"static const ganim_t GANIM{ci}[GA_COUNT] = {{" + ", ".join(f"{{{a}, {b}, {c}}}" for a, b, c in ranims) + "};")
-    L.append("typedef struct { const char *name; const uint16_t *pal; const ganim_t *anim; uint8_t k, hitf, reach; } gchar_t;")
+    L.append("typedef struct { const char *name; const uint16_t *pal; const ganim_t *anim; uint8_t k4, hitf, reach; } gchar_t;  /* k4: the scale in quarters */")
     L.append("static const gchar_t GCHAR[] = {")
     L += [f'    {{"{n}", GPAL{i}, GANIM{i}, {k}, {h}, {r}}},' for i, (n, k, h, r, _, _) in enumerate(chars)]
     L.append("};")

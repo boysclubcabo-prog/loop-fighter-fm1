@@ -11,7 +11,7 @@
 #define G_BAND_H 124u
 #define G_FLOOR 206
 #define G_HP 100
-enum { K_LEFT = 0, K_RIGHT = 2, K_BLOCK = 4, K_ATTACK = 19 };   /* note keys: F3, G3, A3, C5 */
+enum { K_LEFT = 0, K_RIGHT = 2, K_BLOCK = 4, K_JUMP = 6, K_ATTACK = 19 };   /* note keys: F3, G3, A3, B3, C5 */
 
 typedef struct {
     int32_t x;                               /* the anchor (between the feet), screen pixels */
@@ -20,6 +20,7 @@ typedef struct {
     int16_t hp;
     uint32_t t0;                             /* the anim's start (ms) */
     uint32_t flash;                          /* a blocked hit's spark, until (ms) */
+    int32_t y, vy;                           /* height above the floor (a jump), its speed (px / frame) */
 } gfighter_t;
 
 static gfighter_t gf[2];
@@ -65,28 +66,34 @@ static void g_dojo(uint32_t y0, uint32_t h)
     cv_blit(0, y0);
 }
 
-/* a sprite frame into the band, k times as big, mirrored when facing left; white when flash */
+/* v pixels at the scale k4 (quarters), rounded down (also for negative v) */
+static int32_t g_sc(int32_t v, int32_t k4) { return v >= 0 ? v * k4 / 4 : -((-v * k4 + 3) / 4); }
+
+/* a sprite frame into the band, k4 / 4 times as big (nearest pixel), mirrored when facing left; white when flash */
 static void g_sprite(const gfighter_t *f, uint32_t frame, int white)
 {
     const gchar_t *c = &GCHAR[f->ch];
     const gfrm_t *fr = &GFRM[frame];
     const uint8_t *r = GDATA + fr->off;
-    int32_t k = c->k, w = fr->w, pos = 0, i, x0, y0;
-    y0 = G_FLOOR + fr->oy * k - (int32_t)G_BAND_Y;
-    x0 = f->dir > 0 ? f->x + fr->ox * k : f->x - (fr->ox + w) * k;
+    int32_t k4 = c->k4, w = fr->w, ws = g_sc(w, k4), pos = 0, i, x0, y0;
+    y0 = G_FLOOR - f->y + g_sc(fr->oy, k4) - (int32_t)G_BAND_Y;
+    x0 = f->dir > 0 ? f->x + g_sc(fr->ox, k4) : f->x - g_sc(fr->ox, k4) - ws;
     for (i = 0; i < fr->len; i++) {
         int32_t run = (r[i] >> 4) + 1, col = r[i] & 15, p;
         if (col) {
             uint16_t v = swap16(white ? 0xFFFFu : c->pal[col]);
             for (p = pos; p < pos + run; p++) {
-                int32_t sx = p % w, sy = p / w, a, b;
-                int32_t X = x0 + (f->dir > 0 ? sx : w - 1 - sx) * k, Y = y0 + sy * k;
-                for (b = 0; b < k; b++)
-                    for (a = 0; a < k; a++) {
-                        int32_t xx = X + a, yy = Y + b;
-                        if (xx >= 0 && xx < 240 && yy >= 0 && yy < (int32_t)G_BAND_H)
+                int32_t sx = p % w, sy = p / w, xx, yy;
+                int32_t a0 = sx * k4 / 4, a1 = (sx + 1) * k4 / 4, b0 = y0 + sy * k4 / 4, b1 = y0 + (sy + 1) * k4 / 4;
+                if (f->dir < 0) {
+                    int32_t t = ws - a1;
+                    a1 = ws - a0;
+                    a0 = t;
+                }
+                for (yy = b0 < 0 ? 0 : b0; yy < b1 && yy < (int32_t)G_BAND_H; yy++)
+                    for (xx = x0 + a0; xx < x0 + a1; xx++)
+                        if (xx >= 0 && xx < 240)
                             cv_px[yy * 240 + xx] = v;
-                    }
             }
         }
         pos += run;
@@ -120,9 +127,9 @@ static void g_band(uint32_t now, int ko_blink)
             continue;                                        /* (a KO without a fall: it blinks) */
         g_sprite(f, fr, white);
         if (now < f->flash) {                                /* spark in front of the guard */
-            int32_t sx = f->x + f->dir * 22, sy = G_FLOOR - 50 - (int32_t)G_BAND_Y, d;
+            int32_t sx = f->x + f->dir * 16, sy = G_FLOOR - f->y - 38 - (int32_t)G_BAND_Y, d;
             for (d = -6; d <= 6; d++) {
-                if (sx + d >= 0 && sx + d < 240) cv_px[sy * 240 + sx + d] = 0xFFFFu;
+                if (sx + d >= 0 && sx + d < 240 && sy >= 0 && sy < (int32_t)G_BAND_H) cv_px[sy * 240 + sx + d] = 0xFFFFu;
                 if (sy + d >= 0 && sy + d < (int32_t)G_BAND_H && sx >= 0 && sx < 240) cv_px[(sy + d) * 240 + sx] = 0xFFFFu;
             }
         }
@@ -139,6 +146,6 @@ static void g_say(const char *a, const char *b)
         cv_text(120 - text_w(&FONT_S, b) / 2, 32, &FONT_S, b, RGB(240, 232, 210));
     cv_blit(0, 44);
 }
-static int32_t g_reach(const gfighter_t *f) { return GCHAR[f->ch].reach > 76 ? 76 : GCHAR[f->ch].reach; }
+static int32_t g_reach(const gfighter_t *f) { return GCHAR[f->ch].reach > 60 ? 60 : GCHAR[f->ch].reach; }
 
 #endif

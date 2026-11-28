@@ -2,11 +2,12 @@
 /* The hidden fighting game: hold GLO + SAVE for 1 s. Pick MARTIAL HERO or SAMURAI, fight the other one (the CPU)
  * in a dojo, first to empty the other's health bar wins. HOME quits back to SLOOP. No sound effects.
  *
- * Keys (the lowest white keys and C5):  F3 left   G3 right   A3 block   C5 attack.  OCT- / OCT+ also move.
+ * Keys (the lowest white keys and C5):  F3 left   G3 right   A3 block   B3 jump   C5 attack.  OCT- / OCT+ also move.
  *
  * Cheap on purpose: the dojo is drawn by code (no image), the sprites are RLE (fighters_data.h, ~12 KB), the screen
  * is redrawn only where the fighters are (one 240 x 124 band, 20 frames/s), the health bars only when they change.
- * The synth keeps running but the keys play nothing while the game is open (seq.c keyboard_block: game_on). */
+ * The music keeps playing (the sequencer runs on); the keys play nothing while the game is open (seq.c
+ * keyboard_block: game_on). */
 #include "game_gfx.c"
 static void g_set(gfighter_t *f, uint32_t anim, uint32_t now)
 {
@@ -55,7 +56,7 @@ static void g_strike(gfighter_t *a, gfighter_t *d, uint32_t now)
     if (a->anim != GA_ATTACK || a->hit_done || (now - a->t0) / c->anim[GA_ATTACK].ms < c->hitf)
         return;
     a->hit_done = 1;
-    if (dist <= 0 || dist > reach || d->anim == GA_KO)
+    if (dist <= 0 || dist > reach || d->anim == GA_KO || a->y - d->y > 36 || d->y - a->y > 36)
         return;
     if (d->anim == GA_BLOCK && d->dir == -a->dir) {          /* blocked: chip damage, a spark, a push */
         d->hp -= 2;
@@ -63,7 +64,7 @@ static void g_strike(gfighter_t *a, gfighter_t *d, uint32_t now)
         d->x += a->dir * 6;
     } else {
         d->hp -= 14 + (int16_t)(g_rand() % 5u);
-        d->x += a->dir * 14;
+        d->x += a->dir * 12;
         g_set(d, GA_HIT, now);
         d->t0 = now;
     }
@@ -74,7 +75,7 @@ static void g_strike(gfighter_t *a, gfighter_t *d, uint32_t now)
 }
 
 /* the CPU: walks in, attacks in range, sometimes blocks or steps back */
-static void g_cpu(gfighter_t *me, const gfighter_t *you, uint32_t now, int *mv, int *blk, int *atk)
+static void g_cpu(gfighter_t *me, const gfighter_t *you, uint32_t now, int *mv, int *blk, int *atk, int *jmp)
 {
     static uint32_t next, mode;
     int32_t dist = (you->x - me->x) * me->dir;
@@ -86,20 +87,45 @@ static void g_cpu(gfighter_t *me, const gfighter_t *you, uint32_t now, int *mv, 
         else if (dist > g_reach(me) - 10)
             mode = r < 85u ? 1u : 0u;                        /* close in */
         else
-            mode = r < 40u ? 3u : r < 55u ? 4u : 0u;         /* attack, back off, wait */
+            mode = r < 40u ? 3u : r < 55u ? 4u : r < 63u ? 5u : 0u;  /* attack, back off, jump, wait */
+        if (you->y > 20 && r < 30u)
+            mode = 5u;                                       /* jumps after you, now and then */
     }
     *mv = mode == 1u ? me->dir : mode == 4u ? -me->dir : 0;
     *blk = mode == 2u;
     *atk = mode == 3u;
-    if (mode == 3u)
+    *jmp = mode == 5u;
+    if (mode == 3u || mode == 5u)
         mode = 0;
 }
 
-static void g_update(gfighter_t *f, int mv, int blk, int atk, uint32_t now)
+#define G_JUMP_V 10                          /* take-off speed (px / frame): ~55 px high, ~1 s in the air */
+static void g_update(gfighter_t *f, int mv, int blk, int atk, int jmp, uint32_t now)
 {
+    if (f->y > 0 || f->vy > 0) {                             /* in the air: gravity, a little steering */
+        f->y += f->vy;
+        f->vy -= 1;
+        if (f->anim != GA_KO)
+            f->x += mv * 3;
+        if (f->y <= 0) {                                     /* landed */
+            f->y = 0;
+            f->vy = 0;
+            if (f->anim == GA_JUMP || f->anim == GA_ATTACK)
+                g_set(f, GA_IDLE, now);
+        } else if (atk && f->anim == GA_JUMP) {              /* a jumping attack */
+            g_set(f, GA_ATTACK, now);
+            f->t0 = now;
+            f->hit_done = 0;
+        }
+        return;
+    }
     if (f->anim == GA_KO || g_busy(f, now))
         return;
-    if (atk) {
+    if (jmp) {
+        f->vy = G_JUMP_V;
+        f->y = 1;
+        g_set(f, GA_JUMP, now);
+    } else if (atk) {
         g_set(f, GA_ATTACK, now);
         f->t0 = now;
         f->hit_done = 0;
@@ -119,7 +145,7 @@ static int g_select(void)
     uint32_t sel = 0, now, last = 0, prev_keys = fm1_in.notes, hb = 1u << panel.btn[B_HOME];
     lcd_fill(0, 0, 240, 240, RGB(30, 18, 14));
     g_dojo(G_BAND_Y, 240u - G_BAND_Y);
-    g_say("CHOOSE", "F3 G3 MOVE  A3 BLOCK  C5 HIT");
+    g_say("CHOOSE", "F3 G3 MOVE  B3 JUMP  C5 HIT");
     gf[0] = (gfighter_t){70, 1, 0, GA_IDLE, 0, G_HP, 0, 0};
     gf[1] = (gfighter_t){170, -1, 1, GA_IDLE, 0, G_HP, 0, 0};
     for (;;) {
@@ -165,7 +191,8 @@ static int g_fight(uint32_t p)
     g_say("FIGHT", 0);
     for (;;) {
         uint32_t ob, keys = fm1_in.notes, btn = fm1_in.buttons;
-        int mv, blk, atk, cmv, cblk, catk, right, left;
+        int mv, blk, atk, jmp, cmv, cblk, catk, cjmp, right, left;
+        uint32_t nedge;
         fm1_wdt_feed();
         usb_retry(fm1_ms);
         now = fm1_ms;
@@ -183,20 +210,27 @@ static int g_fight(uint32_t p)
         left = (keys >> K_LEFT) & 1u || btn & (1u << panel.btn[B_OCTDN]);
         mv = right - left;
         blk = (keys >> K_BLOCK) & 1u;
-        atk = (fm1_input_note_edges() >> K_ATTACK) & 1u || ob & (1u << panel.btn[B_PLAY]);
-        g_cpu(&gf[1], &gf[0], now, &cmv, &cblk, &catk);
+        nedge = fm1_input_note_edges();
+        atk = (nedge >> K_ATTACK) & 1u || ob & (1u << panel.btn[B_PLAY]);
+        jmp = (nedge >> K_JUMP) & 1u;
+        g_cpu(&gf[1], &gf[0], now, &cmv, &cblk, &catk, &cjmp);
         if (!ko_t) {
-            g_update(&gf[0], mv, blk, atk, now);
-            g_update(&gf[1], cmv, cblk, catk, now);
+            g_update(&gf[0], mv, blk, atk, jmp, now);
+            g_update(&gf[1], cmv, cblk, catk, cjmp, now);
             g_strike(&gf[0], &gf[1], now);
             g_strike(&gf[1], &gf[0], now);
+        } else {
+            g_update(&gf[0], 0, 0, 0, 0, now);
+            g_update(&gf[1], 0, 0, 0, 0, now);
         }
         {   /* face each other, stay apart and on screen */
             int32_t gap = gf[1].x - gf[0].x, i;
-            gf[0].dir = gap >= 0 ? 1 : -1;
-            gf[1].dir = (int8_t)-gf[0].dir;
-            if (gap < 34 && gap > -34) {
-                int32_t push = (34 - (gap < 0 ? -gap : gap)) / 2 + 1;
+            if (gf[0].anim != GA_ATTACK && gf[1].anim != GA_ATTACK) {   /* (not mid-swing) */
+                gf[0].dir = gap >= 0 ? 1 : -1;
+                gf[1].dir = (int8_t)-gf[0].dir;
+            }
+            if (gap < 26 && gap > -26 && gf[0].y < 12 && gf[1].y < 12) {
+                int32_t push = (26 - (gap < 0 ? -gap : gap)) / 2 + 1;
                 gf[0].x -= gf[0].dir * push;
                 gf[1].x -= gf[1].dir * push;
             }
@@ -220,13 +254,10 @@ static int g_fight(uint32_t p)
     }
 }
 
-/* the game: the synth goes quiet, the keys stop playing, the UI waits */
+/* the game: the music plays on, the keys stop playing notes, the UI waits */
 static void game_run(void)
 {
     int p;
-    if (song.playing)
-        seq_stop();
-    panic_req = (1u << NTRK) - 1u;
     game_on = 1;
     g_rng ^= fm1_ms * 2654435761u;
     fm1_input_edges(0);

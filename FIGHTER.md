@@ -5,7 +5,7 @@ fighting game. Everything else is SLOOP as released.
 
 ![Boot screen](docs/fighter/boot.png)
 
-![Select, fight, K.O., win](docs/fighter/screens.png)
+![Select, fight, jump, win](docs/fighter/screens.png)
 
 ## Install
 
@@ -17,12 +17,14 @@ Rescue: hold **OCT−** while switching on. Back to stock: M-VAVE's **M-UPGRADE*
 
 ## The game
 
-**Hold GLO + SAVE for 1 second.** The synth goes quiet and the keys stop playing notes while you fight.
+**Hold GLO + SAVE for 1 second.** Your music keeps playing; the keys stop playing notes while you fight
+(set the volume first: the master knob is not read during the game).
 
 | | |
 |---|---|
 | F3 / G3 (or OCT− / OCT+) | move left / right |
 | A3 (hold) | block (blocked hits do a little damage) |
+| B3 | jump (move and attack in the air; jump over the other fighter) |
 | C5 (or PLAY) | sword attack |
 | HOME | quit back to SLOOP |
 
@@ -33,7 +35,7 @@ Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3, then C5); the CPU plays the other
 - `firmware/src/game.c` — the game: select screen, fight, CPU, health bars, K.O.
 - `firmware/src/game_gfx.c` — the dojo (drawn by code, no image) and the sprite drawing (also used by the splash).
 - `firmware/src/fighters_data.h` — the sprites, converted by `tools/gen_fighters.py` from the packs' sheets
-  (~12 KB: 44 frames, 16 colours per fighter, RLE). The original sheets are **not** in this repository
+  (~9 KB: 34 frames, 16 colours per fighter, RLE; drawn at 1.5x and 1.75x so both stand ~60 px tall). The original sheets are **not** in this repository
   (`assets/fighters-src/` is git-ignored): put them there to regenerate.
 - 20 frames/s, only the fighters' band of the screen is redrawn; the health bars only when they change.
 
