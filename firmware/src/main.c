@@ -250,7 +250,7 @@ UI_SMALL static void fm1_main(void)
         panel_setup();                        /* OCT- + OCT+ held at power-on */
         settings_save();
     }
-    sloop_splash_play(1500);                            /* (the logo stays a moment: the fighters face off) */
+    sloop_splash_play(1500);                            /* (the LOOP FIGHTER logo stays a moment) */
     lcd_fill(0, 0, 240, 240, C_BLACK);
 
     healthy_since = fm1_ms;
