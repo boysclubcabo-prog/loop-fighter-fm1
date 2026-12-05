@@ -122,8 +122,13 @@ def main(pkg, version, out):
         if html.count(mark) != 1:
             raise SystemExit(f"index_pkg.html must contain {mark} once; update make_site.py")
     html = html.replace("/*LIB*/", lib).replace("/*META*/", meta)
-    logo = HERE.parent / "assets" / "logo" / "sloop-logo.svg"     # the SLOOP logo, inline
-    html = html.replace("<!--LOGO-->", logo.read_text(encoding="utf-8") if logo.exists() else "<b>SLOOP</b>")
+    title = HERE.parent / "assets" / "title" / "loop_fighter_web.png"   # the LOOP FIGHTER logo (pixel art, inline)
+    logo = HERE.parent / "assets" / "logo" / "sloop-logo.svg"     # (the SLOOP logo, when there is no title art)
+    if title.exists():
+        b64 = base64.b64encode(title.read_bytes()).decode()
+        html = html.replace("<!--LOGO-->", '<img class="pix" alt="LOOP FIGHTER" src="data:image/png;base64,' + b64 + '">')
+    else:
+        html = html.replace("<!--LOGO-->", logo.read_text(encoding="utf-8") if logo.exists() else "<b>SLOOP</b>")
     inst, ed, fw = out / "webapp" / "installer", out / "webapp" / "editor", out / "firmware"
     for d in (inst, ed, fw):
         d.mkdir(parents=True, exist_ok=True)
