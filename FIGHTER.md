@@ -72,7 +72,7 @@ To make room, SLOOP's built-in **STRGS** (strings) sample set was taken out (20 
 ## How it is built
 
 - `firmware/src/game.c` — the game: select screen, fight, CPU, health bars, K.O.
-- `firmware/src/game_gfx.c` — the five stages (drawn by code, no images) and the sprite drawing (also used by the splash).
+- `firmware/src/game_gfx.c` — the five stages (drawn by code, no images) and the sprite drawing ; `firmware/src/splash.c` — the LOOP FIGHTER boot logo (`tools/gen_title.py`).
 - `firmware/src/fighters_data.h` — the sprites, converted by `tools/gen_fighters.py` from the packs' sheets
   (~21 KB: 73 frames, 16 colours per fighter, RLE; drawn at 1.5x and 1.75x so both stand ~60 px tall). The original sheets are **not** in this repository
   (`assets/fighters-src/` is git-ignored): put them there to regenerate.
