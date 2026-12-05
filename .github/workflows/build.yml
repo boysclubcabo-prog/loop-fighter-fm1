@@ -1,5 +1,5 @@
-# Builds the Monkey Jedi SLOOP firmware on Linux and makes the installer site.
-# Every push: the "monkey-jedi-firmware" artifact (the .fwsc package and the site).
+# Builds the LOOP FIGHTER (SLOOP) firmware on Linux and makes the installer site.
+# Every push: the "loop-fighter-firmware" artifact (the .fwsc package and the site).
 # Pushes to main also publish the installer to GitHub Pages
 # (Settings > Pages > Source: GitHub Actions, once).
 name: Build firmware
@@ -70,7 +70,7 @@ jobs:
 
       - uses: actions/upload-artifact@v4
         with:
-          name: monkey-jedi-firmware
+          name: loop-fighter-firmware
           path: |
             build/felucca.fwsc
             build/splash.png

@@ -14,7 +14,7 @@ fighting game. Everything else is SLOOP as released.
 ## Install
 
 1. **Back up** your projects, presets and samples.
-2. In **Chrome or Edge**, open **https://boysclubcabo-prog.github.io/monkey-jedisloop-fm1/**
+2. In **Chrome or Edge**, open **https://boysclubcabo-prog.github.io/loop-fighter-fm1/**
 3. Plug in the FM-1, press **Install**, keep it plugged in until it restarts.
 
 Rescue: hold **OCT−** while switching on. Back to stock: M-VAVE's **M-UPGRADE**.

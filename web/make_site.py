@@ -31,7 +31,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-ONLINE = "https://boysclubcabo-prog.github.io/monkey-jedisloop-fm1/"                 # (the offline editor's links)
+ONLINE = "https://boysclubcabo-prog.github.io/loop-fighter-fm1/"                 # (the offline editor's links)
 
 
 def offline_editor(html):
