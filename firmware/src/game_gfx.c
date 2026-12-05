@@ -11,7 +11,7 @@
 #define G_BAND_H 124u
 #define G_FLOOR 206
 #define G_HP 100
-enum { K_LEFT = 0, K_RIGHT = 2, K_BLOCK = 4, K_JUMP = 24, K_SPECIAL = 25, K_ATTACK = 26 };
+enum { K_LEFT = 0, K_RIGHT = 2, K_BLOCK = 4, K_JUMP = 24, K_SPECIAL = 25, K_ATTACK = 26, K_FXTOG = 6 };
 /* note keys: F3, G3, A3, F5, F#5, G5 */
 
 typedef struct {

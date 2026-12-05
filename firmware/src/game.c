@@ -4,7 +4,7 @@
  *
  * Keys (the lowest keys, and the highest):  F3 left   G3 right   A3 block   F5 jump   G5 attack   F#5 special
  * (when its meter is full: hits landed and taken fill it).  OCT- / OCT+ also move.
- * Best of 3 rounds; the CPU is EASY, NORMAL or HARD (A3 on the select screen). Clean hits spark and shake the arena.
+ * Best of 3 rounds; the CPU is EASY, NORMAL or HARD (A3 on the select screen); B3 there turns the music FX on / off. Clean hits spark and shake the arena.
  * Specials: MARTIAL HERO, CRESCENT CLEAVE (a long, slow, heavy crescent slash); SAMURAI, FLASH STEP (dashes through
  * the other fighter, leaving afterimages, and cuts on the way).
  *
@@ -31,6 +31,7 @@ static int g_busy(const gfighter_t *f, uint32_t now)
 static uint8_t g_wins[2];                   /* rounds won in this match */
 static uint8_t g_diff = 1;                  /* the CPU: 0 EASY, 1 NORMAL, 2 HARD */
 static const char *const G_DIFF_NAME[3] = {"CPU EASY", "CPU NORMAL", "CPU HARD"};
+static uint8_t g_musfx = 1;                 /* 1: the fight plays SLOOP's punch-in effects on the music (B3 on the select screen) */
 
 /* health bars: P1 left (drains to the left), CPU right; round wins as pips beside VS */
 static void g_bars(void)
@@ -81,7 +82,7 @@ static void g_meter(gfighter_t *f, int32_t add)
 static struct { uint32_t until; uint8_t prio, on; } g_fxs;
 static void g_fx(int32_t px, uint32_t ms, uint8_t prio, uint32_t now)
 {
-    if (g_fxs.on && now < g_fxs.until && prio < g_fxs.prio)
+    if (!g_musfx || (g_fxs.on && now < g_fxs.until && prio < g_fxs.prio))
         return;
     punch.req = (int8_t)px;
     g_fxs.until = now + ms;
@@ -249,12 +250,26 @@ static void g_update(gfighter_t *f, int mv, int blk, int atk, int jmp, int sp, u
 }
 
 /* the select screen: both fighters, OCT/F3/G3 to choose, G5 or PLAY to fight. Returns the player's fighter, -1 HOME */
+/* the select screen's title: CHOOSE, the CPU's difficulty and whether the fight touches the music */
+static void g_select_say(void)
+{
+    char line[24];
+    const char *d = G_DIFF_NAME[g_diff], *f = g_musfx ? "   MUSIC FX ON" : "   MUSIC FX OFF";
+    uint32_t n = 0;
+    while (*d)
+        line[n++] = *d++;
+    while (*f)
+        line[n++] = *f++;
+    line[n] = 0;
+    g_say("CHOOSE", line);
+}
+
 static int g_select(void)
 {
     uint32_t sel = 0, now, last = 0, prev_keys = fm1_in.notes, hb = 1u << panel.btn[B_HOME];
     lcd_fill(0, 0, 240, 240, RGB(30, 18, 14));
     g_dojo(G_BAND_Y, 240u - G_BAND_Y);
-    g_say("CHOOSE", G_DIFF_NAME[g_diff]);
+    g_select_say();
     gf[0] = (gfighter_t){70, 1, 0, GA_IDLE, 0, G_HP, 0, 0};
     gf[1] = (gfighter_t){170, -1, 1, GA_IDLE, 0, G_HP, 0, 0};
     for (;;) {
@@ -275,7 +290,11 @@ static int g_select(void)
             return (int)sel;
         if (edge & (1u << K_BLOCK)) {                        /* A3: the CPU's difficulty */
             g_diff = (uint8_t)((g_diff + 1u) % 3u);
-            g_say("CHOOSE", G_DIFF_NAME[g_diff]);
+            g_select_say();
+        }
+        if (edge & (1u << K_FXTOG)) {                        /* B3: the music effects on / off */
+            g_musfx ^= 1u;
+            g_select_say();
         }
         if (now - last >= G_FRAME_MS) {
             uint32_t i, x;
@@ -287,7 +306,8 @@ static int g_select(void)
                     for (x = 0; x < 60u; x++)
                         cv_px[8u * 240u + 40u + i * 100u + x] = swap16(RGB(250, 200, 40));
             cv_text(sel ? 140 : 40, 0, &FONT_S, "P1", RGB(250, 200, 40));
-            cv_text(188, 0, &FONT_S, "A3", RGB(150, 130, 110));
+            cv_text(184, 0, &FONT_S, "A3", RGB(150, 130, 110));
+            cv_text(212, 0, &FONT_S, "B3", RGB(150, 130, 110));
             cv_blit(0, 216);
         }
     }

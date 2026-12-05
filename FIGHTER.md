@@ -33,7 +33,7 @@ Rescue: hold **OCT−** while switching on. Back to stock: M-VAVE's **M-UPGRADE*
 | F#5 (the highest black key) | special move, when the blue meter is full |
 | HOME | quit back to SLOOP |
 
-Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3; **A3** sets the CPU: EASY, NORMAL, HARD; then G5), then a stage — **DOJO**, **SUNSET BEACH**, **NIGHT ROOFTOP**, **JUNGLE** or
+Pick **MARTIAL HERO** or **SAMURAI** (F3 / G3; **A3** sets the CPU: EASY, NORMAL, HARD; **B3** turns the music FX on or off; then G5), then a stage — **DOJO**, **SUNSET BEACH**, **NIGHT ROOFTOP**, **JUNGLE** or
 **DESERT** (F3 / G3, then G5). The CPU plays the other fighter. **Best of 3 rounds**: health resets each round,
 special meters carry over, the pips under VS count rounds won. G5 after a match plays again on the same stage.
 Clean hits throw a spark and shake the arena (more for specials).
@@ -62,7 +62,8 @@ Your SLOOP song keeps playing, and the fight plays it through SLOOP's punch-in e
 | a K.O. | a tape stop |
 | FIGHT! | a rewind |
 
-One at a time (the stronger event wins); walking plays nothing; HOME leaves no effect on.
+One at a time (the stronger event wins); walking plays nothing; HOME leaves no effect on. Want the music left alone?
+Press **B3** on the character select screen: MUSIC FX OFF (B3 again turns it back on).
 
 ## Memory
 
