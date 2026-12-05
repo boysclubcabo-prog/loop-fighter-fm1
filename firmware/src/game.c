@@ -75,6 +75,32 @@ static void g_meter(gfighter_t *f, int32_t add)
     f->meter = (int16_t)(f->meter + add > G_SPECIAL_COST ? G_SPECIAL_COST : f->meter + add);
 }
 
+/* ---- the music answers the fight: SLOOP's punch-in effects on the mix (your song keeps playing underneath). One at a
+ * time; a stronger event takes over a weaker one: KO 6, special landing 5, special 4, hit 3, block / round start 2,
+ * swing / jump 1. Walking plays nothing (it would never stop). */
+static struct { uint32_t until; uint8_t prio, on; } g_fxs;
+static void g_fx(int32_t px, uint32_t ms, uint8_t prio, uint32_t now)
+{
+    if (g_fxs.on && now < g_fxs.until && prio < g_fxs.prio)
+        return;
+    punch.req = (int8_t)px;
+    g_fxs.until = now + ms;
+    g_fxs.prio = prio;
+    g_fxs.on = 1;
+}
+static void g_fx_tick(uint32_t now)                         /* each frame: the effect lets go when its time is up */
+{
+    if (g_fxs.on && now >= g_fxs.until) {
+        punch.req = -1;
+        g_fxs.on = 0;
+    }
+}
+static void g_fx_off(void)
+{
+    punch.req = -1;
+    g_fxs.on = 0;
+}
+
 /* d takes a hit from a: blocked (from the front) only chips; a special hits harder */
 static void g_hurt(gfighter_t *a, gfighter_t *d, int special, uint32_t now)
 {
@@ -82,6 +108,7 @@ static void g_hurt(gfighter_t *a, gfighter_t *d, int special, uint32_t now)
         d->hp -= special ? 8 : 2;
         d->flash = now + 120u;
         d->x += a->dir * (special ? 14 : 6);
+        g_fx(PX_CRUSH, 160u, 2, now);                        /* blocked: a crunch */
         g_meter(a, 4);
     } else {
         d->hp -= special ? 26 + (int16_t)(g_rand() % 6u) : 14 + (int16_t)(g_rand() % 5u);
@@ -92,6 +119,7 @@ static void g_hurt(gfighter_t *a, gfighter_t *d, int special, uint32_t now)
         g_spark.big = (uint8_t)special;
         g_shake_until = now + (special ? 260u : 120u);
         g_shake_amp = special ? 4u : 2u;
+        g_fx(PX_FREEZE, special ? 700u : 320u, special ? 5u : 3u, now);   /* a hit: the reverb blooms for a moment */
         d->x += a->dir * (special ? 24 : 12);
         g_set(d, GA_HIT, now);
         d->t0 = now;
@@ -101,6 +129,7 @@ static void g_hurt(gfighter_t *a, gfighter_t *d, int special, uint32_t now)
     if (d->hp <= 0) {
         d->hp = 0;
         g_set(d, GA_KO, now);
+        g_fx(PX_STOP, 1500u, 6, now);                        /* K.O.: the music grinds to a halt */
     }
 }
 
@@ -186,6 +215,7 @@ static void g_update(gfighter_t *f, int mv, int blk, int atk, int jmp, int sp, u
             g_set(f, GA_ATTACK, now);
             f->t0 = now;
             f->hit_done = 0;
+            g_fx(PX_STUT, 120u, 1, now);                     /* a swing: a stutter */
         }
         return;
     }
@@ -194,6 +224,7 @@ static void g_update(gfighter_t *f, int mv, int blk, int atk, int jmp, int sp, u
     if (sp && f->meter >= G_SPECIAL_COST) {
         f->meter = 0;
         g_set(f, GA_SPECIAL, now);
+        g_fx(PX_ECHO, 600u, 4, now);                         /* a special: echo, then a big reverb if it lands */
         f->t0 = now;
         f->hit_done = 0;
         f->trail[0] = f->trail[1] = f->trail[2] = (int16_t)f->x;
@@ -201,10 +232,12 @@ static void g_update(gfighter_t *f, int mv, int blk, int atk, int jmp, int sp, u
         f->vy = G_JUMP_V;
         f->y = 1;
         g_set(f, GA_JUMP, now);
+        g_fx(PX_HPF, 220u, 1, now);                          /* a jump: a whoosh up */
     } else if (atk) {
         g_set(f, GA_ATTACK, now);
         f->t0 = now;
         f->hit_done = 0;
+        g_fx(PX_STUT, 120u, 1, now);                         /* a swing: a stutter */
     } else if (blk) {
         g_set(f, GA_BLOCK, now);
     } else if (mv) {
@@ -324,15 +357,18 @@ static int g_round(uint32_t p, uint32_t round)
         ob = acc;
         acc = 0;
         if (now - start < 1000u) {                           /* ROUND n, then FIGHT: nobody moves yet */
-            g_band(now, 1);
+            g_fx_tick(now);
+        g_band(now, 1);
             if (shown[0] < 0) {
                 shown[0] = 0;
                 g_bars();
             }
             continue;
         }
-        if (!say_t && !ko_t && now - start < 1000u + G_FRAME_MS + 10u)
+        if (!say_t && !ko_t && now - start < 1000u + G_FRAME_MS + 10u) {
             g_say("FIGHT", 0);
+            g_fx(PX_RWD, 380u, 2, now);                      /* FIGHT: a rewind */
+        }
         if (!ko_t && now - start > 1700u && now - start < 1700u + G_FRAME_MS + 10u)
             g_dojo(44, 48);                                  /* "FIGHT" goes */
         if (say_t && !ko_t && now - say_t > 800u) {          /* a special's name goes */
@@ -388,6 +424,7 @@ static int g_round(uint32_t p, uint32_t round)
             shown[3] = gf[1].meter;
             g_bars();
         }
+        g_fx_tick(now);
         g_band(now, 1);
         if (!ko_t && (gf[0].anim == GA_KO || gf[1].anim == GA_KO)) {
             ko_t = now;
@@ -429,7 +466,8 @@ static int g_match(uint32_t p)
             return 0;
         if (now - last >= G_FRAME_MS) {
             last = now;
-            g_band(now, 1);
+            g_fx_tick(now);
+        g_band(now, 1);
         }
     }
 }
@@ -444,6 +482,7 @@ static void game_run(void)
     fm1_input_note_edges();
     while ((p = g_select()) >= 0 && g_stage_select() >= 0)
         while (g_match((uint32_t)p) == 0) {}
+    g_fx_off();                                              /* no effect left on the music */
     game_on = 0;
     fm1_input_edges(0);
     fm1_input_note_edges();

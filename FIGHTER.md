@@ -48,6 +48,22 @@ The blue meter under each health bar fills as you land hits (and a little when y
 
 Blocking a special still costs some health. The CPU uses its special too.
 
+### The music answers the fight
+
+Your SLOOP song keeps playing, and the fight plays it through SLOOP's punch-in effects:
+
+| In the fight | Your music |
+|---|---|
+| a clean hit | the reverb blooms for a moment (FREEZE) |
+| a special | an echo, then a big reverb when it lands |
+| a blocked hit | a crunch (CRUSH) |
+| a swing | a stutter |
+| a jump | a high-pass whoosh |
+| a K.O. | a tape stop |
+| FIGHT! | a rewind |
+
+One at a time (the stronger event wins); walking plays nothing; HOME leaves no effect on.
+
 ## Memory
 
 To make room, SLOOP's built-in **STRGS** (strings) sample set was taken out (20 KB). Its slot stays, named
